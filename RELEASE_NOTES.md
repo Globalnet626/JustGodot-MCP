@@ -1,13 +1,13 @@
-# Godot MCP v0.1.0
+# Godot MCP v0.1.1
 
-A small MCP host that gives a coding agent a real feedback loop against a Godot 4
-project: validate GDScript, launch a registered scene, read structured state, queue
-semantic intents, step a controlled scenario, and get logs or PNG evidence back with
-a failure status that is not a guess.
+An MCP host that lets a coding agent check its work against a Godot 4 project:
+validate GDScript, launch a registered scene, read structured state, queue semantic
+intents, step a controlled scenario, and get logs or PNG files back with a coded
+failure status.
 
-v0 is **Windows only** and deliberately narrow. It does not eval GDScript, call
-arbitrary methods, or write node properties. What is registered is host metadata
-(`src/registry.ts`), never caller input.
+v0.1.1 runs on Windows only. It does not eval GDScript, call arbitrary methods, or
+write node properties. Registrations are host metadata (`src/registry.ts` plus an
+optional local overlay), never caller input.
 
 ## Requirements
 
@@ -19,19 +19,49 @@ arbitrary methods, or write node properties. What is registered is host metadata
 
 ```powershell
 git clone https://github.com/Globalnet626/JustGodot-MCP.git
-cd godot-mcp
+cd JustGodot-MCP
 npm ci
 npm run build
 node --test dist/unit.test.js
 ```
 
 `dist/` is not committed; `npm run build` writes it. The MCP client entry point is
-`dist/mcp-stdio.js` — see `client.mcp.json` for a stdio configuration to copy, and
+`dist/mcp-stdio.js`. See `client.mcp.json` for a stdio configuration to copy, and
 replace `<repo>` and `<workspace>`.
 
 A workspace root is whatever holds `godot.cmd`, or one carrying a
 `.godot-mcp-workspace` marker, or whatever `GODOT_MCP_WORKSPACE` names. Artifacts
 default to `<workspace>/artifacts/godot-mcp`.
+
+## Upgrading from 0.1.0
+
+0.1.1 replaces project-specific names with generic ones.
+
+| Old name | New name | Kind |
+| --- | --- | --- |
+| `cockpit` | `primary` | capture target |
+| `instrument_primary` | `instrument` | capture target |
+| `cockpit_command` | `command` | intent id |
+| `cockpit_and_instrument_subviewport` | `registered_targets` | bridge capability |
+
+The old names still work until 0.2.0. They are accepted on input, including inside
+`godot_sequence` steps, and rewritten to the new names before validation. Recordings
+that already contain `cockpit_command` still replay. Only the new names appear in
+results and schemas.
+
+## What changed in 0.1.1
+
+- Capture targets are `primary` and `instrument`. The command intent is `command`.
+- The `replay` CLI takes `--project-id`, `--scene-id` and `--project-root`, and
+  defaults to the only registered project and scene when there is exactly one.
+- Project registrations can live in `registry.local.json` beside `package.json`, or
+  in the file named by `GODOT_MCP_REGISTRY_FILE`. The overlay is validated on load
+  and gitignored, so a checkout keeps its own scenes and asset paths out of this
+  repository.
+- The private smoke and oracle modules that only worked against the original project
+  are gone.
+- Package metadata pointed at a repository URL that no longer exists. It now points
+  at `https://github.com/Globalnet626/JustGodot-MCP`.
 
 ## What is in this release
 
@@ -59,39 +89,19 @@ resource-checker script.
 - **Mutation leases appear in CLI flags** (`--lease`) and in tool results, so they land
   in shell history and transcripts. Treat one as a session credential.
 
-## Fixed before this release
-
-- Stale-lock reclamation is compare-and-swap on lock content; a failed process-identity
-  read is `unknown`, not staleness. Two contenders can no longer delete a fresh lock.
-- `Host` construction fails closed when the run lock is owned by another process.
-- Mutating RPCs revalidate the lease after a reconnect, so a mutation cannot execute
-  after its lease expired mid-recovery.
-- The source digest covers the same `addons/tools` scripts that validation checks, and
-  the script inventory is collected after import.
-- `artifact-index.json` is the single authoritative commit; the manifest is derived, so
-  a failed manifest write cannot leave metadata pointing at deleted files.
-- A failed engine spawn reports `PROCESS_FAILED` instead of crashing the host with an
-  unhandled child `error` event.
-- Sequence event pagination advances only to consumed events and reports loss flags.
-- The CLI drains stdout before exiting and classifies malformed input as exit 2.
-- `cross-spawn` pinned to 7.1.2 through `overrides` (7.0.6 carried three Windows advisories).
-
 ## Known limitations
 
-Documented in full in the README's *Known limitations and roadmap*: `src/host.ts` is
-still a god object awaiting extraction, authorization bookkeeping is spread across
-handlers and reconnect recovery, metadata I/O bypasses the containment layer used by
-session reads, several process probes are synchronous, shutdown does not cancel
-in-flight validation, and persisted records are cast rather than schema-parsed.
-
-These are structural, not behavioural surprises. No cross-platform support, no
-headset validation, no physics determinism claim.
+See the README's *Limits* section. In short: no arbitrary eval or property writes,
+headless sessions cannot capture, `advance` uses a fixed 1/60 s step with no
+determinism claim, several process probes are synchronous, shutdown does not cancel
+validation subprocesses, and persisted records are read without schema validation.
+There is no cross-platform support and no headset validation.
 
 ## Verification for this tag
 
-- `tsc` clean, 44/44 unit tests on the source tree, `node dist/cli.js acceptance`
-  reported `failed: 0`.
-- Standalone checkout: 43 pass, 1 skipped (the monorepo-only launcher test).
-- Schema regenerated with `emit-schemas` and byte-identical to the committed file.
+- `tsc` clean, 43/43 unit tests (`node --test dist/unit.test.js`: 43 pass, 0 fail,
+  0 skipped).
+- A clean build and pack of `godot-mcp-0.1.1.tgz`, with the tarball contents checked
+  for private project words and local paths.
 
 Licensed MIT. Third-party licenses are listed in `THIRD_PARTY_NOTICES.md`.

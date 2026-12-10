@@ -1,6 +1,6 @@
 {
   "name": "godot-mcp",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "type": "module",
   "engines": {
@@ -13,7 +13,7 @@
     "acceptance": "node dist/cli.js acceptance",
     "xr-probe": "node dist/cli.js xr-probe",
     "clean": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\"",
-    "prepack": "npm run build"
+    "prepack": "npm run clean && npm run build"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.32.2",
@@ -36,18 +36,21 @@
   ],
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Globalnet626/godot-mcp.git"
+    "url": "git+https://github.com/Globalnet626/JustGodot-MCP.git"
   },
-  "homepage": "https://github.com/Globalnet626/godot-mcp#readme",
+  "homepage": "https://github.com/Globalnet626/JustGodot-MCP#readme",
   "bugs": {
-    "url": "https://github.com/Globalnet626/godot-mcp/issues"
+    "url": "https://github.com/Globalnet626/JustGodot-MCP/issues"
   },
   "bin": {
     "godot-mcp": "dist/mcp-stdio.js"
   },
   "files": [
     "dist",
+    "!dist/unit.test.js",
+    "!dist/unit.test.js.map",
     "schemas",
+    "CHANGELOG.md",
     "README.md",
     "LICENSE",
     "THIRD_PARTY_NOTICES.md",

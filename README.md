@@ -1,5 +1,7 @@
 # Just Godot MCP
 
+[![CI](https://github.com/Globalnet626/JustGodot-MCP/actions/workflows/ci.yml/badge.svg)](https://github.com/Globalnet626/JustGodot-MCP/actions/workflows/ci.yml)
+
 An MCP host for Godot 4 projects. It gives a coding agent a way to check its work: validate GDScript, launch a registered scene, read structured state, queue semantic intents, step a controlled scenario, and get logs or PNG files back with an exit code.
 
 A project opts in by shipping a small bridge addon and getting an entry in the host's registry. Agents still edit source with their own tools. The host does not evaluate GDScript, call arbitrary methods, or write node properties.
