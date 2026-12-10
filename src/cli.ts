@@ -555,7 +555,7 @@ function unknownFlags(command: string | undefined, sub: string | undefined, flag
     "scenario:advance": ["session-id", "lease", "expected-epoch", "ticks"],
     "sequence:run": ["session-id", "lease", "expected-epoch", "steps-file", "sections", "include-events", "auto-renew-lease"],
     "sequence:replay": ["session-id", "lease", "expected-epoch", "recording-id", "start-step", "sample-every", "max-ticks", "sections", "include-events", "auto-renew-lease"],
-    replay: ["file", "mode", "start-step", "sample-every", "max-ticks", "sections", "include-events"],
+    replay: ["file", "project-id", "scene-id", "project-root", "mode", "start-step", "sample-every", "max-ticks", "sections", "include-events"],
     intent: [
       "session-id", "lease", "expected-epoch", "intent-id", "hold-ticks",
       "enabled", "engaged", "forward", "strafe", "yaw", "pitch", "roll",

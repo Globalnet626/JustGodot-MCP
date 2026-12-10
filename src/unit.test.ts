@@ -964,6 +964,10 @@ test("cli parses new intent and capture flags strictly, accepts bare booleans, a
     assert.equal(wrongCmd.code, 2);
     assert.ok(wrongCmd.stdout.includes("Unknown arguments"));
 
+    // replay's project and scene selection flags must pass the strict flag check.
+    const replaySelect = await runCli(["replay", "--file", "rec_missing", "--project-id", "p_missing", "--scene-id", "s_missing", "--project-root", cliRoot]);
+    assert.ok(!replaySelect.stdout.includes("Unknown arguments"), replaySelect.stdout);
+
     const bareNum = await runCli(["intent", "--session-id", "ses_1", "--lease", "l", "--expected-epoch", "1", "--intent-id", "move", "--forward", "--strafe", "0", "--hold-ticks", "1"]);
     assert.equal(bareNum.code, 2);
 

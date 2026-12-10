@@ -4,6 +4,12 @@ All notable changes to this project are documented here.
 
 The format follows Keep a Changelog, and this project uses semantic versioning.
 
+## 0.1.2 (2026-12-09)
+
+### Fixed
+
+- The `replay` CLI rejected `--project-id`, `--scene-id` and `--project-root` as unknown arguments, so it could not be used in a workspace with more than one project. The flags are now accepted, and a unit test covers them.
+
 ## 0.1.1 (2026-12-09)
 
 ### Changed

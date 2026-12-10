@@ -1,4 +1,8 @@
-# Godot MCP v0.1.1
+# Godot MCP v0.1.2
+
+v0.1.2 is a bug fix for v0.1.1. The `replay` CLI rejected its own `--project-id`,
+`--scene-id` and `--project-root` flags as unknown arguments, so replay failed in
+any workspace holding more than one project. Everything below still applies.
 
 An MCP host that lets a coding agent check its work against a Godot 4 project:
 validate GDScript, launch a registered scene, read structured state, queue semantic
@@ -99,9 +103,9 @@ There is no cross-platform support and no headset validation.
 
 ## Verification for this tag
 
-- `tsc` clean, 43/43 unit tests (`node --test dist/unit.test.js`: 43 pass, 0 fail,
+- `tsc` clean, 43/43 unit tests, including the new replay flag check (`node --test dist/unit.test.js`: 43 pass, 0 fail,
   0 skipped).
-- A clean build and pack of `godot-mcp-0.1.1.tgz`, with the tarball contents checked
+- A clean build and pack of `godot-mcp-0.1.2.tgz`, with the tarball contents checked
   for private project words and local paths.
 
 Licensed MIT. Third-party licenses are listed in `THIRD_PARTY_NOTICES.md`.
