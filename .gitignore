@@ -1,0 +1,22 @@
+# Dependency and build output (never publish these)
+node_modules/
+dist/
+*.tgz
+*.tsbuildinfo
+
+# Runtime evidence: artifact stores, recordings, run state, private tokens
+artifacts/
+runs/
+recordings/
+private/
+locks/
+
+# Godot import cache for the sample project
+fixtures/**/.godot/
+fixtures/**/*.import.tmp
+
+# Editor and OS noise
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini

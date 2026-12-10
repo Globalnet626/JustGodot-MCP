@@ -1,0 +1,28 @@
+; Engine configuration file.
+; Godot MCP v0 fixture. Explicit kinematic harness, not game handling.
+
+config_version=5
+
+[application]
+
+config/name="Godot MCP Fixture"
+config/description="Controlled non-XR harness for the Godot MCP v0 host."
+run/main_scene="res://scenes/fixture.tscn"
+config/features=PackedStringArray("4.7", "GL Compatibility")
+
+[autoload]
+
+AgentBridge="*res://addons/agent_bridge/agent_bridge.gd"
+
+[display]
+
+window/size/viewport_width=320
+window/size/viewport_height=180
+window/size/window_width_override=320
+window/size/window_height_override=180
+window/vsync/vsync_mode=0
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+textures/vram_compression/import_etc2_astc=true

@@ -1,0 +1,60 @@
+{
+  "name": "godot-mcp",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "smoke": "node dist/mcp-smoke.js",
+    "test": "node --test dist/unit.test.js",
+    "acceptance": "node dist/cli.js acceptance",
+    "cockpit-smoke": "node dist/cli.js cockpit-smoke",
+    "xr-probe": "node dist/cli.js xr-probe",
+    "clean": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\"",
+    "prepack": "npm run build"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "22.19.1",
+    "typescript": "5.9.3"
+  },
+  "description": "A Windows-only MCP host that gives coding agents a validated feedback loop against registered Godot 4 projects.",
+  "license": "MIT",
+  "author": "Globalnet626",
+  "keywords": [
+    "godot",
+    "mcp",
+    "model-context-protocol",
+    "gamedev",
+    "automation",
+    "agents"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Globalnet626/godot-mcp.git"
+  },
+  "homepage": "https://github.com/Globalnet626/godot-mcp#readme",
+  "bugs": {
+    "url": "https://github.com/Globalnet626/godot-mcp/issues"
+  },
+  "bin": {
+    "godot-mcp": "dist/mcp-stdio.js"
+  },
+  "files": [
+    "dist",
+    "schemas",
+    "README.md",
+    "LICENSE",
+    "THIRD_PARTY_NOTICES.md",
+    "client.mcp.json"
+  ],
+  "overrides": {
+    "cross-spawn": "^7.1.1"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "godot-mcp": {
+      "type": "stdio",
+      "command": "node",
+      "args": ["<repo>/dist/mcp-stdio.js"],
+      "env": {
+        "GODOT_MCP_WORKSPACE": "<workspace>"
+      }
+    }
+  }
+}

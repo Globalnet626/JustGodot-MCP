@@ -1,0 +1,2322 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Godot MCP v0 tool inputs",
+  "tools": {
+    "godot_projects": {
+      "description": "List Godot projects under explicit roots inside the configured allowed roots. Empty discovery is valid. Nothing is selected implicitly.",
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Project discovery.",
+        "required": [],
+        "properties": {
+          "roots": {
+            "type": "array",
+            "description": "Absolute or workspace-relative roots to scan. Omit to scan the configured allowed roots. An empty array scans nothing.",
+            "items": {
+              "type": "string",
+              "description": "Directory path.",
+              "minLength": 1,
+              "maxLength": 1024
+            },
+            "minItems": 0,
+            "maxItems": 32,
+            "uniqueItems": false
+          }
+        }
+      }
+    },
+    "godot_validate": {
+      "description": "Import and check a discovered project. The validation id is bound to the source digest, engine version, and validation options.",
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Validate one project.",
+        "required": [
+          "project_id"
+        ],
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "description": "Stable project id from godot_projects.",
+            "minLength": 1,
+            "maxLength": 80,
+            "pattern": "^[A-Za-z0-9_-]{1,80}$"
+          }
+        }
+      }
+    },
+    "godot_test": {
+      "description": "Run registered headless GDScript test suites (such as logic_test, interaction_test, physics_test) for a project and return structured reports and log artifacts. Does not run acceptance or cockpit-smoke inside an active server host; xr_probe requires allow_xr_launch: true.",
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Run registered project test suites.",
+        "required": [
+          "project_id"
+        ],
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "description": "Project id from godot_projects.",
+            "minLength": 1,
+            "maxLength": 80,
+            "pattern": "^[A-Za-z0-9_-]{1,80}$"
+          },
+          "suites": {
+            "type": "array",
+            "description": "Registered suite ids to run. Omit to run all registered headless GDScript suites for this project (excluding xr_probe).",
+            "items": {
+              "type": "string",
+              "description": "Registered suite id.",
+              "minLength": 1,
+              "maxLength": 40,
+              "pattern": "^[a-z0-9_]{1,40}$"
+            },
+            "minItems": 1,
+            "maxItems": 8,
+            "uniqueItems": true
+          },
+          "allow_xr_launch": {
+            "type": "boolean",
+            "description": "Explicit opt-in required to include xr_probe because it launches the headset runtime."
+          },
+          "timeout_ms": {
+            "type": "integer",
+            "description": "Per-suite timeout in ms, from 5000 to 180000. Default 120000.",
+            "minimum": 5000,
+            "maximum": 180000
+          }
+        }
+      }
+    },
+    "godot_session": {
+      "description": "List sessions or start, inspect, lease, and stop a runtime session. Scene ids are registered names, not filesystem paths.",
+      "input": {
+        "description": "List sessions or start, inspect, lease, and stop a runtime session. Scene ids are registered names, not filesystem paths.",
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "List known sessions.",
+            "required": [
+              "action"
+            ],
+            "properties": {
+              "action": {
+                "const": "list",
+                "description": "List sessions."
+              },
+              "include_ended": {
+                "type": "boolean",
+                "description": "When true, include stopped, failed, and crashed sessions. Default false returns only active sessions."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "Launch a validated project.",
+            "required": [
+              "action",
+              "project_id",
+              "validation_id",
+              "scene_id",
+              "mode",
+              "controlled"
+            ],
+            "properties": {
+              "action": {
+                "const": "start",
+                "description": "Start a session."
+              },
+              "project_id": {
+                "type": "string",
+                "description": "Project to launch.",
+                "minLength": 1,
+                "maxLength": 80,
+                "pattern": "^[A-Za-z0-9_-]{1,80}$"
+              },
+              "validation_id": {
+                "type": "string",
+                "description": "Passing validation whose digest still matches the project.",
+                "minLength": 1,
+                "maxLength": 80,
+                "pattern": "^[A-Za-z0-9_-]{1,80}$"
+              },
+              "scene_id": {
+                "type": "string",
+                "description": "Registered scene id for that project. Godot MCP Fixture registers fixture_main at 320x180. Cockpit Test registers cockpit_test at 1280x720. Not a filesystem path.",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "mode": {
+                "type": "string",
+                "description": "headless runs without a window. rendered opens a window for capture. observe_vr attaches lease-free telemetry observation to the VR cockpit launch.",
+                "enum": [
+                  "headless",
+                  "rendered",
+                  "observe_vr"
+                ]
+              },
+              "controlled": {
+                "type": "boolean",
+                "description": "When true, simulation advances only through godot_scenario. Must be false when observe_only is true or mode is observe_vr."
+              },
+              "observe_only": {
+                "type": "boolean",
+                "description": "Launch in lease-free observe-only mode (all mutating RPCs reject with OBSERVE_ONLY). Defaults true for observe_vr."
+              },
+              "allow_shutdown": {
+                "type": "boolean",
+                "description": "Optional override for observe_only / observe_vr sessions. When false, remote shutdown is rejected with SHUTDOWN_DISABLED (default true)."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "Read session status. A stale snapshot is labeled and is not fresh state.",
+            "required": [
+              "action",
+              "session_id"
+            ],
+            "properties": {
+              "action": {
+                "const": "status",
+                "description": "Session status."
+              },
+              "session_id": {
+                "type": "string",
+                "description": "Session to inspect.",
+                "minLength": 1,
+                "maxLength": 80,
+                "pattern": "^[A-Za-z0-9_-]{1,80}$"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "Record an operator marker in the session event stream and active input recording. Allowed in observe_only and normal sessions.",
+            "required": [
+              "action",
+              "session_id",
+              "label"
+            ],
+            "properties": {
+              "action": {
+                "const": "marker",
+                "description": "Record an operator marker."
+              },
+              "session_id": {
+                "type": "string",
+                "description": "Ready session.",
+                "minLength": 1,
+                "maxLength": 80,
+                "pattern": "^[A-Za-z0-9_-]{1,80}$"
+              },
+              "label": {
+                "type": "string",
+                "description": "Short marker label (1 to 64 chars).",
+                "minLength": 1,
+                "maxLength": 64
+              },
+              "note": {
+                "type": "string",
+                "description": "Optional note attached to the marker (up to 256 chars).",
+                "minLength": 0,
+                "maxLength": 256
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "Generate a structured performance, tracking, interaction, and marker debrief report and store it as a session-report artifact.",
+            "required": [
+              "action",
+              "session_id"
+            ],
+            "properties": {
+              "action": {
+                "const": "report",
+                "description": "Generate a session debrief report."
+              },
+              "session_id": {
+                "type": "string",
+                "description": "Ready session.",
+                "minLength": 1,
+                "maxLength": 80,
+                "pattern": "^[A-Za-z0-9_-]{1,80}$"
+              },
+              "after_event": {
+                "type": "integer",
+                "description": "Inspect events after this sequence cursor.",
+                "minimum": 0,
+                "maximum": 1000000000
+              },
+              "event_limit": {
+                "type": "integer",
+                "description": "Maximum events to fetch into report analysis (1 to 1000). Default 100.",
+                "minimum": 1,
+                "maximum": 1000
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "List saved gameplay input recordings under artifacts/godot-mcp/recordings.",
+            "required": [
+              "action"
+            ],
+            "properties": {
+              "action": {
+                "const": "recordings",
+                "description": "List saved gameplay recordings."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "Clean up stale artifact run directories and ended session metadata while protecting active sessions, the current run, recent runs, and recordings.",
+            "required": [
+              "action"
+            ],
+            "properties": {
+              "action": {
+                "const": "prune",
+                "description": "Prune stale runs and ended session records."
+              },
+              "max_age_hours": {
+                "type": "integer",
+                "description": "Minimum age in hours before ended runs or sessions become eligible for pruning (0 to 8760). Default 168.",
+                "minimum": 0,
+                "maximum": 8760
+              },
+              "keep_last_runs": {
+                "type": "integer",
+                "description": "Always keep at least the N newest run directories (1 to 100). Default 20.",
+                "minimum": 1,
+                "maximum": 100
+              },
+              "dry_run": {
+                "type": "boolean",
+                "description": "When true, report prune candidates without deleting files (default false)."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "Acquire the single mutation lease.",
+            "required": [
+              "action",
+              "session_id",
+              "owner_label"
+            ],
+            "properties": {
+              "action": {
+                "const": "claim",
+                "description": "Claim the mutation lease."
+              },
+              "session_id": {
+                "type": "string",
+                "description": "Session to claim.",
+                "minLength": 1,
+                "maxLength": 80,
+                "pattern": "^[A-Za-z0-9_-]{1,80}$"
+              },
+              "owner_label": {
+                "type": "string",
+                "description": "Human-readable owner label.",
+                "minLength": 1,
+                "maxLength": 80
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "Extend the mutation lease.",
+            "required": [
+              "action",
+              "session_id",
+              "lease"
+            ],
+            "properties": {
+              "action": {
+                "const": "renew",
+                "description": "Renew the mutation lease."
+              },
+              "session_id": {
+                "type": "string",
+                "description": "Session UUID issued by godot_session start.",
+                "minLength": 1,
+                "maxLength": 80,
+                "pattern": "^[A-Za-z0-9_-]{1,80}$"
+              },
+              "lease": {
+                "type": "string",
+                "description": "Opaque mutation lease token. Required for reset, intent, advance, capture, renew, release, and stop.",
+                "minLength": 1,
+                "maxLength": 80
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "Release the mutation lease.",
+            "required": [
+              "action",
+              "session_id",
+              "lease"
+            ],
+            "properties": {
+              "action": {
+                "const": "release",
+                "description": "Release the mutation lease."
+              },
+              "session_id": {
+                "type": "string",
+                "description": "Session UUID issued by godot_session start.",
+                "minLength": 1,
+                "maxLength": 80,
+                "pattern": "^[A-Za-z0-9_-]{1,80}$"
+              },
+              "lease": {
+                "type": "string",
+                "description": "Opaque mutation lease token. Required for reset, intent, advance, capture, renew, release, and stop.",
+                "minLength": 1,
+                "maxLength": 80
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "Stop a session this host launched. Observe-only sessions do not have a lease and may omit lease.",
+            "required": [
+              "action",
+              "session_id"
+            ],
+            "properties": {
+              "action": {
+                "const": "stop",
+                "description": "Stop the session."
+              },
+              "session_id": {
+                "type": "string",
+                "description": "Session UUID issued by godot_session start.",
+                "minLength": 1,
+                "maxLength": 80,
+                "pattern": "^[A-Za-z0-9_-]{1,80}$"
+              },
+              "lease": {
+                "type": "string",
+                "description": "Opaque mutation lease token. Required unless the session is observe_only.",
+                "minLength": 1,
+                "maxLength": 80
+              }
+            }
+          }
+        ]
+      }
+    },
+    "godot_state": {
+      "description": "Read an atomic snapshot and a page of events. Omit sections for the full snapshot, or request bounded section names (sections_available and sections_absent report scene support). There is no arbitrary node introspection.",
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "State query.",
+        "required": [
+          "session_id"
+        ],
+        "properties": {
+          "session_id": {
+            "type": "string",
+            "description": "Ready session.",
+            "minLength": 1,
+            "maxLength": 80,
+            "pattern": "^[A-Za-z0-9_-]{1,80}$"
+          },
+          "sections": {
+            "type": "array",
+            "description": "Lowercase section names to include (e.g. systems, motion, scenario, diagnostics, capabilities, interaction, audio, objective, performance). Omit for the full snapshot.",
+            "items": {
+              "type": "string",
+              "description": "State section name (lowercase ASCII and underscores, 1 to 32 chars).",
+              "minLength": 1,
+              "maxLength": 32,
+              "pattern": "^[a-z_]{1,32}$"
+            },
+            "minItems": 1,
+            "maxItems": 32,
+            "uniqueItems": true
+          },
+          "after_event": {
+            "type": "integer",
+            "description": "Return events with sequence greater than this cursor.",
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "event_limit": {
+            "type": "integer",
+            "description": "Page size. Default 100.",
+            "minimum": 1,
+            "maximum": 1000
+          }
+        }
+      }
+    },
+    "godot_scenario": {
+      "description": "Reset, resume, or advance a controlled scenario. Reset and resume are immediate. Advance runs an explicit 1/60 s simulation step, not an engine physics claim.",
+      "input": {
+        "description": "Reset, resume, or advance a controlled scenario. Reset and resume are immediate. Advance runs an explicit 1/60 s simulation step, not an engine physics claim.",
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "Reset to a registered scenario and seed.",
+            "required": [
+              "action",
+              "session_id",
+              "lease",
+              "expected_epoch",
+              "scenario_id",
+              "seed"
+            ],
+            "properties": {
+              "action": {
+                "const": "reset",
+                "description": "Reset the scenario."
+              },
+              "session_id": {
+                "type": "string",
+                "description": "Session UUID issued by godot_session start.",
+                "minLength": 1,
+                "maxLength": 80,
+                "pattern": "^[A-Za-z0-9_-]{1,80}$"
+              },
+              "lease": {
+                "type": "string",
+                "description": "Opaque mutation lease token. Required for reset, intent, advance, capture, renew, release, and stop.",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "expected_epoch": {
+                "type": "integer",
+                "description": "Epoch the caller believes is current. Commands from before reset are rejected.",
+                "minimum": 0,
+                "maximum": 1000000000
+              },
+              "scenario_id": {
+                "type": "string",
+                "description": "Registered scenario id, such as cold_start_v1.",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "seed": {
+                "type": "integer",
+                "description": "Scenario seed as a uint32. This does not claim cross-platform physics determinism.",
+                "minimum": 0,
+                "maximum": 4294967295
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "Resume a controlled scenario after a safety stop and keep its state and lease. An explicit player pause must be cleared through the scene's own controls.",
+            "required": [
+              "action",
+              "session_id",
+              "lease",
+              "expected_epoch"
+            ],
+            "properties": {
+              "action": {
+                "const": "resume",
+                "description": "Resume the scenario."
+              },
+              "session_id": {
+                "type": "string",
+                "description": "Session UUID issued by godot_session start.",
+                "minLength": 1,
+                "maxLength": 80,
+                "pattern": "^[A-Za-z0-9_-]{1,80}$"
+              },
+              "lease": {
+                "type": "string",
+                "description": "Opaque mutation lease token. Required for reset, intent, advance, capture, renew, release, and stop.",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "expected_epoch": {
+                "type": "integer",
+                "description": "Epoch the caller believes is current. Commands from before reset are rejected.",
+                "minimum": 0,
+                "maximum": 1000000000
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "Advance a controlled scenario by 1 to 600 ticks.",
+            "required": [
+              "action",
+              "session_id",
+              "lease",
+              "expected_epoch",
+              "ticks"
+            ],
+            "properties": {
+              "action": {
+                "const": "advance",
+                "description": "Advance simulation ticks."
+              },
+              "session_id": {
+                "type": "string",
+                "description": "Session UUID issued by godot_session start.",
+                "minLength": 1,
+                "maxLength": 80,
+                "pattern": "^[A-Za-z0-9_-]{1,80}$"
+              },
+              "lease": {
+                "type": "string",
+                "description": "Opaque mutation lease token. Required for reset, intent, advance, capture, renew, release, and stop.",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "expected_epoch": {
+                "type": "integer",
+                "description": "Epoch the caller believes is current. Commands from before reset are rejected.",
+                "minimum": 0,
+                "maximum": 1000000000
+              },
+              "ticks": {
+                "type": "integer",
+                "description": "Number of 1/60 s simulation ticks to commit.",
+                "minimum": 1,
+                "maximum": 600
+              }
+            }
+          }
+        ]
+      }
+    },
+    "godot_intent": {
+      "description": "Queue one allowlisted semantic intent. Movement requires hold_ticks. Latched switches reject a hold duration. Domain acceptance is reported on the next advance.",
+      "input": {
+        "description": "Queue one allowlisted semantic intent. Movement requires hold_ticks. Latched switches reject a hold duration. Domain acceptance is reported on the next advance.",
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "Auxiliary power latch. enabled true is on.",
+            "required": [
+              "session_id",
+              "lease",
+              "expected_epoch",
+              "intent_id",
+              "values"
+            ],
+            "properties": {
+              "session_id": {
+                "type": "string",
+                "description": "Session UUID issued by godot_session start.",
+                "minLength": 1,
+                "maxLength": 80,
+                "pattern": "^[A-Za-z0-9_-]{1,80}$"
+              },
+              "lease": {
+                "type": "string",
+                "description": "Opaque mutation lease token. Required for reset, intent, advance, capture, renew, release, and stop.",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "expected_epoch": {
+                "type": "integer",
+                "description": "Epoch the caller believes is current. Commands from before reset are rejected.",
+                "minimum": 0,
+                "maximum": 1000000000
+              },
+              "intent_id": {
+                "const": "aux_power",
+                "description": "Auxiliary power latch. enabled true is on."
+              },
+              "values": {
+                "type": "object",
+                "additionalProperties": false,
+                "description": "Switch values. hold_ticks is not accepted.",
+                "required": [
+                  "enabled"
+                ],
+                "properties": {
+                  "enabled": {
+                    "type": "boolean",
+                    "description": "Latch enabled when true."
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "Main power latch. enabled true is on.",
+            "required": [
+              "session_id",
+              "lease",
+              "expected_epoch",
+              "intent_id",
+              "values"
+            ],
+            "properties": {
+              "session_id": {
+                "type": "string",
+                "description": "Session UUID issued by godot_session start.",
+                "minLength": 1,
+                "maxLength": 80,
+                "pattern": "^[A-Za-z0-9_-]{1,80}$"
+              },
+              "lease": {
+                "type": "string",
+                "description": "Opaque mutation lease token. Required for reset, intent, advance, capture, renew, release, and stop.",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "expected_epoch": {
+                "type": "integer",
+                "description": "Epoch the caller believes is current. Commands from before reset are rejected.",
+                "minimum": 0,
+                "maximum": 1000000000
+              },
+              "intent_id": {
+                "const": "main_power",
+                "description": "Main power latch. enabled true is on."
+              },
+              "values": {
+                "type": "object",
+                "additionalProperties": false,
+                "description": "Switch values. hold_ticks is not accepted.",
+                "required": [
+                  "enabled"
+                ],
+                "properties": {
+                  "enabled": {
+                    "type": "boolean",
+                    "description": "Latch enabled when true."
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "Master arm latch for the cockpit practice range. Arming requires AUX and MAIN power.",
+            "required": [
+              "session_id",
+              "lease",
+              "expected_epoch",
+              "intent_id",
+              "values"
+            ],
+            "properties": {
+              "session_id": {
+                "type": "string",
+                "description": "Session UUID issued by godot_session start.",
+                "minLength": 1,
+                "maxLength": 80,
+                "pattern": "^[A-Za-z0-9_-]{1,80}$"
+              },
+              "lease": {
+                "type": "string",
+                "description": "Opaque mutation lease token. Required for reset, intent, advance, capture, renew, release, and stop.",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "expected_epoch": {
+                "type": "integer",
+                "description": "Epoch the caller believes is current. Commands from before reset are rejected.",
+                "minimum": 0,
+                "maximum": 1000000000
+              },
+              "intent_id": {
+                "const": "master_arm",
+                "description": "Master arm latch for the cockpit practice range. Arming requires AUX and MAIN power."
+              },
+              "values": {
+                "type": "object",
+                "additionalProperties": false,
+                "description": "Switch values. hold_ticks is not accepted.",
+                "required": [
+                  "enabled"
+                ],
+                "properties": {
+                  "enabled": {
+                    "type": "boolean",
+                    "description": "Latch enabled when true."
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "Mobility latch. enabled true is enabled.",
+            "required": [
+              "session_id",
+              "lease",
+              "expected_epoch",
+              "intent_id",
+              "values"
+            ],
+            "properties": {
+              "session_id": {
+                "type": "string",
+                "description": "Session UUID issued by godot_session start.",
+                "minLength": 1,
+                "maxLength": 80,
+                "pattern": "^[A-Za-z0-9_-]{1,80}$"
+              },
+              "lease": {
+                "type": "string",
+                "description": "Opaque mutation lease token. Required for reset, intent, advance, capture, renew, release, and stop.",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "expected_epoch": {
+                "type": "integer",
+                "description": "Epoch the caller believes is current. Commands from before reset are rejected.",
+                "minimum": 0,
+                "maximum": 1000000000
+              },
+              "intent_id": {
+                "const": "mobility",
+                "description": "Mobility latch. enabled true is enabled."
+              },
+              "values": {
+                "type": "object",
+                "additionalProperties": false,
+                "description": "Switch values. hold_ticks is not accepted.",
+                "required": [
+                  "enabled"
+                ],
+                "properties": {
+                  "enabled": {
+                    "type": "boolean",
+                    "description": "Latch enabled when true."
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "Restraint latch. engaged true is engaged.",
+            "required": [
+              "session_id",
+              "lease",
+              "expected_epoch",
+              "intent_id",
+              "values"
+            ],
+            "properties": {
+              "session_id": {
+                "type": "string",
+                "description": "Session UUID issued by godot_session start.",
+                "minLength": 1,
+                "maxLength": 80,
+                "pattern": "^[A-Za-z0-9_-]{1,80}$"
+              },
+              "lease": {
+                "type": "string",
+                "description": "Opaque mutation lease token. Required for reset, intent, advance, capture, renew, release, and stop.",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "expected_epoch": {
+                "type": "integer",
+                "description": "Epoch the caller believes is current. Commands from before reset are rejected.",
+                "minimum": 0,
+                "maximum": 1000000000
+              },
+              "intent_id": {
+                "const": "restraint",
+                "description": "Restraint latch. engaged true is engaged."
+              },
+              "values": {
+                "type": "object",
+                "additionalProperties": false,
+                "description": "Switch values. hold_ticks is not accepted.",
+                "required": [
+                  "engaged"
+                ],
+                "properties": {
+                  "engaged": {
+                    "type": "boolean",
+                    "description": "Latch engaged when true."
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "Kinematic move command. forward and strafe are normalized and unitless, from -1 to 1.",
+            "required": [
+              "session_id",
+              "lease",
+              "expected_epoch",
+              "intent_id",
+              "hold_ticks",
+              "values"
+            ],
+            "properties": {
+              "session_id": {
+                "type": "string",
+                "description": "Session UUID issued by godot_session start.",
+                "minLength": 1,
+                "maxLength": 80,
+                "pattern": "^[A-Za-z0-9_-]{1,80}$"
+              },
+              "lease": {
+                "type": "string",
+                "description": "Opaque mutation lease token. Required for reset, intent, advance, capture, renew, release, and stop.",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "expected_epoch": {
+                "type": "integer",
+                "description": "Epoch the caller believes is current. Commands from before reset are rejected.",
+                "minimum": 0,
+                "maximum": 1000000000
+              },
+              "intent_id": {
+                "const": "move",
+                "description": "Movement intent."
+              },
+              "hold_ticks": {
+                "type": "integer",
+                "description": "Number of fixture ticks the movement stays active, starting on its scheduled tick.",
+                "minimum": 1,
+                "maximum": 600
+              },
+              "values": {
+                "type": "object",
+                "additionalProperties": false,
+                "description": "Movement values.",
+                "required": [
+                  "forward",
+                  "strafe"
+                ],
+                "properties": {
+                  "forward": {
+                    "type": "number",
+                    "description": "Normalized forward command, unitless, -1 to 1. Positive moves toward chassis/world -Z (2 m/s immediate in the fixture; 8 m/s cruise / 18 m/s boost in Cockpit Test) when authorized.",
+                    "minimum": -1,
+                    "maximum": 1
+                  },
+                  "strafe": {
+                    "type": "number",
+                    "description": "Normalized strafe command, unitless, -1 to 1. Positive moves toward chassis/world +X (2 m/s immediate in the fixture; 8 m/s cruise / 18 m/s boost in Cockpit Test) when authorized.",
+                    "minimum": -1,
+                    "maximum": 1
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "Chassis yaw command. yaw is normalized and unitless, from -1 to 1. Positive turns right. It uses the same power, mobility, and restraint interlocks as movement and the same 60 Hz step. Heading 0 preserves the old world axes.",
+            "required": [
+              "session_id",
+              "lease",
+              "expected_epoch",
+              "intent_id",
+              "hold_ticks",
+              "values"
+            ],
+            "properties": {
+              "session_id": {
+                "type": "string",
+                "description": "Session UUID issued by godot_session start.",
+                "minLength": 1,
+                "maxLength": 80,
+                "pattern": "^[A-Za-z0-9_-]{1,80}$"
+              },
+              "lease": {
+                "type": "string",
+                "description": "Opaque mutation lease token. Required for reset, intent, advance, capture, renew, release, and stop.",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "expected_epoch": {
+                "type": "integer",
+                "description": "Epoch the caller believes is current. Commands from before reset are rejected.",
+                "minimum": 0,
+                "maximum": 1000000000
+              },
+              "intent_id": {
+                "const": "yaw",
+                "description": "Yaw intent."
+              },
+              "hold_ticks": {
+                "type": "integer",
+                "description": "Number of fixture ticks the yaw stays active, starting on its scheduled tick.",
+                "minimum": 1,
+                "maximum": 600
+              },
+              "values": {
+                "type": "object",
+                "additionalProperties": false,
+                "description": "Yaw values.",
+                "required": [
+                  "yaw"
+                ],
+                "properties": {
+                  "yaw": {
+                    "type": "number",
+                    "description": "Normalized yaw command, unitless, -1 to 1. Positive turns right.",
+                    "minimum": -1,
+                    "maximum": 1
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "Scripted sustained boost. active true boosts along nonzero movement for hold_ticks (1 to 600). active false releases and rearms sustained boost. Shares reserve and propulsion interlocks with the dodge.",
+            "required": [
+              "session_id",
+              "lease",
+              "expected_epoch",
+              "intent_id",
+              "values"
+            ],
+            "properties": {
+              "session_id": {
+                "type": "string",
+                "description": "Session UUID issued by godot_session start.",
+                "minLength": 1,
+                "maxLength": 80,
+                "pattern": "^[A-Za-z0-9_-]{1,80}$"
+              },
+              "lease": {
+                "type": "string",
+                "description": "Opaque mutation lease token. Required for reset, intent, advance, capture, renew, release, and stop.",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "expected_epoch": {
+                "type": "integer",
+                "description": "Epoch the caller believes is current. Commands from before reset are rejected.",
+                "minimum": 0,
+                "maximum": 1000000000
+              },
+              "intent_id": {
+                "const": "boost",
+                "description": "Boost intent."
+              },
+              "hold_ticks": {
+                "type": "integer",
+                "description": "Number of simulation ticks to hold boost when active is true (1 to 600). Omit when active is false.",
+                "minimum": 1,
+                "maximum": 600
+              },
+              "values": {
+                "type": "object",
+                "additionalProperties": false,
+                "description": "Boost values.",
+                "required": [
+                  "active"
+                ],
+                "properties": {
+                  "active": {
+                    "type": "boolean",
+                    "description": "True to hold boost for hold_ticks; false to release and rearm."
+                  }
+                }
+              }
+            },
+            "allOf": [
+              {
+                "if": {
+                  "properties": {
+                    "values": {
+                      "properties": {
+                        "active": {
+                          "const": true
+                        }
+                      }
+                    }
+                  }
+                },
+                "then": {
+                  "required": [
+                    "hold_ticks"
+                  ]
+                },
+                "else": {
+                  "not": {
+                    "required": [
+                      "hold_ticks"
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "Commit one fixed-duration cockpit dodge along the supplied chassis-local direction. Requires nonzero movement through the burst and sufficient boost reserve.",
+            "required": [
+              "session_id",
+              "lease",
+              "expected_epoch",
+              "intent_id",
+              "values"
+            ],
+            "properties": {
+              "session_id": {
+                "type": "string",
+                "description": "Session UUID issued by godot_session start.",
+                "minLength": 1,
+                "maxLength": 80,
+                "pattern": "^[A-Za-z0-9_-]{1,80}$"
+              },
+              "lease": {
+                "type": "string",
+                "description": "Opaque mutation lease token. Required for reset, intent, advance, capture, renew, release, and stop.",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "expected_epoch": {
+                "type": "integer",
+                "description": "Epoch the caller believes is current. Commands from before reset are rejected.",
+                "minimum": 0,
+                "maximum": 1000000000
+              },
+              "intent_id": {
+                "const": "boost_dodge",
+                "description": "Dodge intent."
+              },
+              "values": {
+                "type": "object",
+                "additionalProperties": false,
+                "description": "Dodge direction outside the 0.12 movement deadzone.",
+                "required": [
+                  "forward",
+                  "strafe"
+                ],
+                "properties": {
+                  "forward": {
+                    "type": "number",
+                    "description": "Forward direction at activation.",
+                    "minimum": -1,
+                    "maximum": 1
+                  },
+                  "strafe": {
+                    "type": "number",
+                    "description": "Rightward direction at activation.",
+                    "minimum": -1,
+                    "maximum": 1
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "Immediate vehicle-local hand sample in meters. A fresh press in range can grab a stick or panel control. After an interruption, send a valid pressed:false sample before pressing again. The reply reports gripped and requires_release, and a press waiting for release reports applied:false. An invalid pose releases the hand. The sample consumes zero simulation ticks.",
+            "required": [
+              "session_id",
+              "lease",
+              "expected_epoch",
+              "intent_id",
+              "values"
+            ],
+            "properties": {
+              "session_id": {
+                "type": "string",
+                "description": "Session UUID issued by godot_session start.",
+                "minLength": 1,
+                "maxLength": 80,
+                "pattern": "^[A-Za-z0-9_-]{1,80}$"
+              },
+              "lease": {
+                "type": "string",
+                "description": "Opaque mutation lease token. Required for reset, intent, advance, capture, renew, release, and stop.",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "expected_epoch": {
+                "type": "integer",
+                "description": "Epoch the caller believes is current. Commands from before reset are rejected.",
+                "minimum": 0,
+                "maximum": 1000000000
+              },
+              "intent_id": {
+                "const": "hand_grip",
+                "description": "Grab or move one virtual stick."
+              },
+              "values": {
+                "type": "object",
+                "additionalProperties": false,
+                "description": "Hand grip values. hold_ticks is not accepted.",
+                "required": [
+                  "side",
+                  "pressed",
+                  "pose_valid",
+                  "x",
+                  "y",
+                  "z"
+                ],
+                "properties": {
+                  "side": {
+                    "type": "string",
+                    "description": "left or right stick and arm.",
+                    "enum": [
+                      "left",
+                      "right"
+                    ]
+                  },
+                  "pressed": {
+                    "type": "boolean",
+                    "description": "Grip is pressed when true."
+                  },
+                  "pose_valid": {
+                    "type": "boolean",
+                    "description": "Hand pose is valid when true."
+                  },
+                  "x": {
+                    "type": "number",
+                    "description": "Vehicle-local hand position X in meters.",
+                    "minimum": -2,
+                    "maximum": 2
+                  },
+                  "y": {
+                    "type": "number",
+                    "description": "Vehicle-local hand position Y in meters.",
+                    "minimum": -2,
+                    "maximum": 2
+                  },
+                  "z": {
+                    "type": "number",
+                    "description": "Vehicle-local hand position Z in meters.",
+                    "minimum": -2,
+                    "maximum": 2
+                  },
+                  "yaw": {
+                    "type": "number",
+                    "description": "Optional grip yaw in radians, from -pi to pi.",
+                    "minimum": -3.141592653589793,
+                    "maximum": 3.141592653589793
+                  },
+                  "pitch": {
+                    "type": "number",
+                    "description": "Optional grip pitch in radians, from -pi/2 to pi/2. Required together with yaw and roll.",
+                    "minimum": -1.5707963267948966,
+                    "maximum": 1.5707963267948966
+                  },
+                  "roll": {
+                    "type": "number",
+                    "description": "Optional grip roll in radians, from -pi to pi. Required together with yaw and pitch.",
+                    "minimum": -3.141592653589793,
+                    "maximum": 3.141592653589793
+                  }
+                },
+                "dependentRequired": {
+                  "yaw": [
+                    "pitch",
+                    "roll"
+                  ],
+                  "pitch": [
+                    "yaw",
+                    "roll"
+                  ],
+                  "roll": [
+                    "yaw",
+                    "pitch"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "Controller thumbstick sample. Left commands forward and strafe while the left virtual stick is gripped, tracking is valid, and the neutral gate is open. In real-time movement, two authorized left click edges within 18 ticks request a 27-tick burst. Right x yaws the chassis in STICK turn mode after its own fresh center sample. The sample consumes zero simulation ticks.",
+            "required": [
+              "session_id",
+              "lease",
+              "expected_epoch",
+              "intent_id",
+              "values"
+            ],
+            "properties": {
+              "session_id": {
+                "type": "string",
+                "description": "Session UUID issued by godot_session start.",
+                "minLength": 1,
+                "maxLength": 80,
+                "pattern": "^[A-Za-z0-9_-]{1,80}$"
+              },
+              "lease": {
+                "type": "string",
+                "description": "Opaque mutation lease token. Required for reset, intent, advance, capture, renew, release, and stop.",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "expected_epoch": {
+                "type": "integer",
+                "description": "Epoch the caller believes is current. Commands from before reset are rejected.",
+                "minimum": 0,
+                "maximum": 1000000000
+              },
+              "intent_id": {
+                "const": "thumbstick",
+                "description": "Thumbstick sample."
+              },
+              "values": {
+                "type": "object",
+                "additionalProperties": false,
+                "description": "Thumbstick values. hold_ticks is not accepted.",
+                "required": [
+                  "side",
+                  "x",
+                  "y",
+                  "pose_valid"
+                ],
+                "properties": {
+                  "side": {
+                    "type": "string",
+                    "description": "left or right controller.",
+                    "enum": [
+                      "left",
+                      "right"
+                    ]
+                  },
+                  "x": {
+                    "type": "number",
+                    "description": "Strafe axis, unitless, -1 to 1. Positive is right.",
+                    "minimum": -1,
+                    "maximum": 1
+                  },
+                  "y": {
+                    "type": "number",
+                    "description": "Forward axis, unitless, -1 to 1. Positive is forward.",
+                    "minimum": -1,
+                    "maximum": 1
+                  },
+                  "pose_valid": {
+                    "type": "boolean",
+                    "description": "Controller pose is valid when true."
+                  },
+                  "click": {
+                    "type": "boolean",
+                    "description": "Optional thumbstick button sample. A pair of fresh authorized left clicks can request one boost burst."
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "Mark a hand or the whole session as tracked or lost. Loss releases the affected grip and, for the left hand or the session, hard-stops locomotion.",
+            "required": [
+              "session_id",
+              "lease",
+              "expected_epoch",
+              "intent_id",
+              "values"
+            ],
+            "properties": {
+              "session_id": {
+                "type": "string",
+                "description": "Session UUID issued by godot_session start.",
+                "minLength": 1,
+                "maxLength": 80,
+                "pattern": "^[A-Za-z0-9_-]{1,80}$"
+              },
+              "lease": {
+                "type": "string",
+                "description": "Opaque mutation lease token. Required for reset, intent, advance, capture, renew, release, and stop.",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "expected_epoch": {
+                "type": "integer",
+                "description": "Epoch the caller believes is current. Commands from before reset are rejected.",
+                "minimum": 0,
+                "maximum": 1000000000
+              },
+              "intent_id": {
+                "const": "tracking",
+                "description": "Tracking validity."
+              },
+              "values": {
+                "type": "object",
+                "additionalProperties": false,
+                "description": "Tracking values. hold_ticks is not accepted.",
+                "required": [
+                  "target",
+                  "valid"
+                ],
+                "properties": {
+                  "target": {
+                    "type": "string",
+                    "description": "left hand, right hand, or the whole session.",
+                    "enum": [
+                      "left",
+                      "right",
+                      "session"
+                    ]
+                  },
+                  "valid": {
+                    "type": "boolean",
+                    "description": "Tracking is valid when true."
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "VR focus. focused false releases both grips and hard-stops locomotion. Restoring focus keeps the neutral gate closed until the left thumbstick is centered.",
+            "required": [
+              "session_id",
+              "lease",
+              "expected_epoch",
+              "intent_id",
+              "values"
+            ],
+            "properties": {
+              "session_id": {
+                "type": "string",
+                "description": "Session UUID issued by godot_session start.",
+                "minLength": 1,
+                "maxLength": 80,
+                "pattern": "^[A-Za-z0-9_-]{1,80}$"
+              },
+              "lease": {
+                "type": "string",
+                "description": "Opaque mutation lease token. Required for reset, intent, advance, capture, renew, release, and stop.",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "expected_epoch": {
+                "type": "integer",
+                "description": "Epoch the caller believes is current. Commands from before reset are rejected.",
+                "minimum": 0,
+                "maximum": 1000000000
+              },
+              "intent_id": {
+                "const": "xr_focus",
+                "description": "VR focus."
+              },
+              "values": {
+                "type": "object",
+                "additionalProperties": false,
+                "description": "Focus values. hold_ticks is not accepted.",
+                "required": [
+                  "focused"
+                ],
+                "properties": {
+                  "focused": {
+                    "type": "boolean",
+                    "description": "Session is focused when true."
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "Record a runtime pose_recentered reaction for the local reference space. It does not call center_on_hmd, write the head pose, or yaw the vehicle. It releases both sticks and hard-stops locomotion.",
+            "required": [
+              "session_id",
+              "lease",
+              "expected_epoch",
+              "intent_id",
+              "values"
+            ],
+            "properties": {
+              "session_id": {
+                "type": "string",
+                "description": "Session UUID issued by godot_session start.",
+                "minLength": 1,
+                "maxLength": 80,
+                "pattern": "^[A-Za-z0-9_-]{1,80}$"
+              },
+              "lease": {
+                "type": "string",
+                "description": "Opaque mutation lease token. Required for reset, intent, advance, capture, renew, release, and stop.",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "expected_epoch": {
+                "type": "integer",
+                "description": "Epoch the caller believes is current. Commands from before reset are rejected.",
+                "minimum": 0,
+                "maximum": 1000000000
+              },
+              "intent_id": {
+                "const": "recenter",
+                "description": "Local-space recenter reaction."
+              },
+              "values": {
+                "type": "object",
+                "additionalProperties": false,
+                "description": "Recenter values. hold_ticks is not accepted.",
+                "required": [
+                  "requested"
+                ],
+                "properties": {
+                  "requested": {
+                    "type": "boolean",
+                    "description": "Must be true.",
+                    "const": true
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "Internal synthetic switch. grip_pose is the selected ground HOSAS mapping. stick_tilt_test only poses an arm for a headless check and is not a player mapping. Neither mode lets tilt translate the vehicle.",
+            "required": [
+              "session_id",
+              "lease",
+              "expected_epoch",
+              "intent_id",
+              "values"
+            ],
+            "properties": {
+              "session_id": {
+                "type": "string",
+                "description": "Session UUID issued by godot_session start.",
+                "minLength": 1,
+                "maxLength": 80,
+                "pattern": "^[A-Za-z0-9_-]{1,80}$"
+              },
+              "lease": {
+                "type": "string",
+                "description": "Opaque mutation lease token. Required for reset, intent, advance, capture, renew, release, and stop.",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "expected_epoch": {
+                "type": "integer",
+                "description": "Epoch the caller believes is current. Commands from before reset are rejected.",
+                "minimum": 0,
+                "maximum": 1000000000
+              },
+              "intent_id": {
+                "const": "arm_input_mode",
+                "description": "Arm input mode."
+              },
+              "values": {
+                "type": "object",
+                "additionalProperties": false,
+                "description": "Arm mode values. hold_ticks is not accepted.",
+                "required": [
+                  "mode"
+                ],
+                "properties": {
+                  "mode": {
+                    "type": "string",
+                    "description": "grip_pose is the selected mapping. stick_tilt_test is internal only.",
+                    "enum": [
+                      "grip_pose",
+                      "stick_tilt_test"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "Internal arm-pose sample. Rejected while the selected grip_pose mapping is active. Does not command vehicle translation.",
+            "required": [
+              "session_id",
+              "lease",
+              "expected_epoch",
+              "intent_id",
+              "values"
+            ],
+            "properties": {
+              "session_id": {
+                "type": "string",
+                "description": "Session UUID issued by godot_session start.",
+                "minLength": 1,
+                "maxLength": 80,
+                "pattern": "^[A-Za-z0-9_-]{1,80}$"
+              },
+              "lease": {
+                "type": "string",
+                "description": "Opaque mutation lease token. Required for reset, intent, advance, capture, renew, release, and stop.",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "expected_epoch": {
+                "type": "integer",
+                "description": "Epoch the caller believes is current. Commands from before reset are rejected.",
+                "minimum": 0,
+                "maximum": 1000000000
+              },
+              "intent_id": {
+                "const": "stick_tilt",
+                "description": "Stick tilt test sample."
+              },
+              "values": {
+                "type": "object",
+                "additionalProperties": false,
+                "description": "Stick tilt values. hold_ticks is not accepted.",
+                "required": [
+                  "side",
+                  "x",
+                  "y"
+                ],
+                "properties": {
+                  "side": {
+                    "type": "string",
+                    "description": "left or right stick.",
+                    "enum": [
+                      "left",
+                      "right"
+                    ]
+                  },
+                  "x": {
+                    "type": "number",
+                    "description": "Lateral tilt, unitless, -1 to 1.",
+                    "minimum": -1,
+                    "maximum": 1
+                  },
+                  "y": {
+                    "type": "number",
+                    "description": "Forward tilt, unitless, -1 to 1.",
+                    "minimum": -1,
+                    "maximum": 1
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "Headset-safe cockpit command. quick_start latches aux, main, mobility, and released restraint, then zeros movement. reset restores cold start. pause zeros velocity and toggles the sim pause. exit requests process exit. These use the sim's existing domain transitions.",
+            "required": [
+              "session_id",
+              "lease",
+              "expected_epoch",
+              "intent_id",
+              "values"
+            ],
+            "properties": {
+              "session_id": {
+                "type": "string",
+                "description": "Session UUID issued by godot_session start.",
+                "minLength": 1,
+                "maxLength": 80,
+                "pattern": "^[A-Za-z0-9_-]{1,80}$"
+              },
+              "lease": {
+                "type": "string",
+                "description": "Opaque mutation lease token. Required for reset, intent, advance, capture, renew, release, and stop.",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "expected_epoch": {
+                "type": "integer",
+                "description": "Epoch the caller believes is current. Commands from before reset are rejected.",
+                "minimum": 0,
+                "maximum": 1000000000
+              },
+              "intent_id": {
+                "const": "cockpit_command",
+                "description": "Safe cockpit command."
+              },
+              "values": {
+                "type": "object",
+                "additionalProperties": false,
+                "description": "Command values. hold_ticks is not accepted.",
+                "required": [
+                  "command"
+                ],
+                "properties": {
+                  "command": {
+                    "type": "string",
+                    "description": "quick_start, reset, pause, or exit.",
+                    "enum": [
+                      "quick_start",
+                      "reset",
+                      "pause",
+                      "exit"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "Adjust one open prototype tuning. This does not change the selected HOSAS mapping. grab_radius_m is 0.05 to 0.30, arm_scale is 0.5 to 1.5, arm_motion_gain is 0.25 to 4, max_yaw_rate_deg_s is 10 to 120, stick_height_m is 0.85 to 1.35, seat_eye_y is 1.1 to 1.7, normal_speed_mps is 1 to 20, boost_speed_mps is normal_speed_mps to 40, normal_accel_mps2 is 1 to 30, boost_accel_mps2 is 1 to 50, braking_mps2 is 1 to 40, boost_reserve_seconds is 0.5 to 10, boost_recharge_delay_seconds is 0 to 5, and boost_recharge_seconds is 0.5 to 20. The script enforces each field's own range.",
+            "required": [
+              "session_id",
+              "lease",
+              "expected_epoch",
+              "intent_id",
+              "values"
+            ],
+            "properties": {
+              "session_id": {
+                "type": "string",
+                "description": "Session UUID issued by godot_session start.",
+                "minLength": 1,
+                "maxLength": 80,
+                "pattern": "^[A-Za-z0-9_-]{1,80}$"
+              },
+              "lease": {
+                "type": "string",
+                "description": "Opaque mutation lease token. Required for reset, intent, advance, capture, renew, release, and stop.",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "expected_epoch": {
+                "type": "integer",
+                "description": "Epoch the caller believes is current. Commands from before reset are rejected.",
+                "minimum": 0,
+                "maximum": 1000000000
+              },
+              "intent_id": {
+                "const": "set_tuning",
+                "description": "Prototype tuning."
+              },
+              "values": {
+                "type": "object",
+                "additionalProperties": false,
+                "description": "Tuning values. hold_ticks is not accepted.",
+                "required": [
+                  "name",
+                  "value"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "description": "Tuning field.",
+                    "enum": [
+                      "grab_radius_m",
+                      "arm_scale",
+                      "arm_motion_gain",
+                      "max_yaw_rate_deg_s",
+                      "stick_height_m",
+                      "seat_eye_y",
+                      "normal_speed_mps",
+                      "boost_speed_mps",
+                      "normal_accel_mps2",
+                      "boost_accel_mps2",
+                      "braking_mps2",
+                      "boost_reserve_seconds",
+                      "boost_recharge_delay_seconds",
+                      "boost_recharge_seconds"
+                    ]
+                  },
+                  "value": {
+                    "type": "number",
+                    "description": "New value. The script enforces the field's own range.",
+                    "minimum": 0,
+                    "maximum": 180
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "Select stick or head yaw. stick is the default. head is explicit opt-in and uses tracked head yaw relative to cockpit / OpenXR Local forward (yaw 0), armed after a fresh forward sample within 10 degrees while gripped and centered. Switching hard-stops commands and requires fresh grip and neutral samples. This does not advance the sim tick.",
+            "required": [
+              "session_id",
+              "lease",
+              "expected_epoch",
+              "intent_id",
+              "values"
+            ],
+            "properties": {
+              "session_id": {
+                "type": "string",
+                "description": "Session UUID issued by godot_session start.",
+                "minLength": 1,
+                "maxLength": 80,
+                "pattern": "^[A-Za-z0-9_-]{1,80}$"
+              },
+              "lease": {
+                "type": "string",
+                "description": "Opaque mutation lease token. Required for reset, intent, advance, capture, renew, release, and stop.",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "expected_epoch": {
+                "type": "integer",
+                "description": "Epoch the caller believes is current. Commands from before reset are rejected.",
+                "minimum": 0,
+                "maximum": 1000000000
+              },
+              "intent_id": {
+                "const": "turn_mode",
+                "description": "Turn mode."
+              },
+              "values": {
+                "type": "object",
+                "additionalProperties": false,
+                "description": "Turn mode values. hold_ticks is not accepted.",
+                "required": [
+                  "mode"
+                ],
+                "properties": {
+                  "mode": {
+                    "type": "string",
+                    "description": "stick uses the right thumbstick. head uses head yaw.",
+                    "enum": [
+                      "stick",
+                      "head"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "Synthetic head orientation for head-yaw tests when no headset is presenting. yaw, pitch, and roll are radians. Only yaw can turn the chassis, and only in head mode after a fresh OpenXR Local forward sample within 10 degrees; pitch fades yaw from 45 to 60 degrees and halts past 60 degrees. A presenting headset rejects this sample.",
+            "required": [
+              "session_id",
+              "lease",
+              "expected_epoch",
+              "intent_id",
+              "values"
+            ],
+            "properties": {
+              "session_id": {
+                "type": "string",
+                "description": "Session UUID issued by godot_session start.",
+                "minLength": 1,
+                "maxLength": 80,
+                "pattern": "^[A-Za-z0-9_-]{1,80}$"
+              },
+              "lease": {
+                "type": "string",
+                "description": "Opaque mutation lease token. Required for reset, intent, advance, capture, renew, release, and stop.",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "expected_epoch": {
+                "type": "integer",
+                "description": "Epoch the caller believes is current. Commands from before reset are rejected.",
+                "minimum": 0,
+                "maximum": 1000000000
+              },
+              "intent_id": {
+                "const": "head_sample",
+                "description": "Synthetic head orientation."
+              },
+              "values": {
+                "type": "object",
+                "additionalProperties": false,
+                "description": "Head sample values. hold_ticks is not accepted.",
+                "required": [
+                  "yaw",
+                  "pitch",
+                  "roll",
+                  "valid"
+                ],
+                "properties": {
+                  "yaw": {
+                    "type": "number",
+                    "description": "Head yaw in radians, from -pi to pi. Positive looks left.",
+                    "minimum": -3.141592653589793,
+                    "maximum": 3.141592653589793
+                  },
+                  "pitch": {
+                    "type": "number",
+                    "description": "Head pitch in radians, from -pi/2 to pi/2. Pitch fades head yaw from 45 to 60 degrees and halts past 60 degrees.",
+                    "minimum": -1.5707963267948966,
+                    "maximum": 1.5707963267948966
+                  },
+                  "roll": {
+                    "type": "number",
+                    "description": "Head roll in radians, from -pi to pi. Roll does not yaw the chassis.",
+                    "minimum": -3.141592653589793,
+                    "maximum": 3.141592653589793
+                  },
+                  "valid": {
+                    "type": "boolean",
+                    "description": "Sample is tracked when true."
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    "godot_capture": {
+      "description": "Capture registered cockpit and instrument images. Headless mode returns UNSUPPORTED_CAPABILITY. Observe-only sessions omit lease. These are not headset-eye images.",
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Capture one or both registered targets at the current tick.",
+        "required": [
+          "session_id",
+          "expected_epoch",
+          "targets"
+        ],
+        "properties": {
+          "session_id": {
+            "type": "string",
+            "description": "Session UUID issued by godot_session start.",
+            "minLength": 1,
+            "maxLength": 80,
+            "pattern": "^[A-Za-z0-9_-]{1,80}$"
+          },
+          "lease": {
+            "type": "string",
+            "description": "Opaque mutation lease token. Required unless the session is observe_only.",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "expected_epoch": {
+            "type": "integer",
+            "description": "Epoch the caller believes is current. Commands from before reset are rejected.",
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "targets": {
+            "type": "array",
+            "description": "cockpit is the window/spectator view. instrument_primary is the instrument SubViewport.",
+            "items": {
+              "type": "string",
+              "description": "Capture target.",
+              "enum": [
+                "cockpit",
+                "instrument_primary"
+              ]
+            },
+            "minItems": 1,
+            "maxItems": 2,
+            "uniqueItems": true
+          },
+          "expected_tick": {
+            "type": "integer",
+            "description": "Required current fixture tick for a controlled capture. Real-time mode rejects an exact tick.",
+            "minimum": 0,
+            "maximum": 1000000000
+          }
+        }
+      }
+    },
+    "godot_artifact": {
+      "description": "Read metadata, compare two PNG artifacts by pixel delta, attach a small PNG inline as an MCP image, or read one bounded byte chunk of an artifact created by this host run. Caller paths are not accepted.",
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Artifact read, PNG comparison, or inline image inspection.",
+        "required": [
+          "artifact_id"
+        ],
+        "properties": {
+          "artifact_id": {
+            "type": "string",
+            "description": "Artifact id returned by a tool.",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "offset": {
+            "type": "integer",
+            "description": "Byte offset into the artifact (only for chunked binary reads).",
+            "minimum": 0,
+            "maximum": 16777216
+          },
+          "length": {
+            "type": "integer",
+            "description": "Chunk length in bytes, from 1 to 262144 (only for chunked binary reads).",
+            "minimum": 1,
+            "maximum": 262144
+          },
+          "compare_artifact_id": {
+            "type": "string",
+            "description": "Second PNG artifact id in this run to compare against artifact_id (mutually exclusive with offset/length/as_image).",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "channel_threshold": {
+            "type": "integer",
+            "description": "Per-pixel RGB channel-sum delta threshold when comparing PNGs (0 to 765). Default 24. Requires compare_artifact_id.",
+            "minimum": 0,
+            "maximum": 765
+          },
+          "as_image": {
+            "type": "boolean",
+            "description": "When true for an image/png artifact <= 3.75 MiB, attach an MCP image content block for vision inspection (mutually exclusive with offset/length/compare_artifact_id/channel_threshold)."
+          }
+        }
+      }
+    },
+    "godot_sequence": {
+      "description": "Execute a bounded sequence of intents, advances, resets, or recorded input replays inside one controlled lease while sampling snapshot sections and auto-renewing the lease.",
+      "input": {
+        "description": "Execute a bounded sequence of intents, advances, resets, or recorded input replays inside one controlled lease while sampling snapshot sections and auto-renewing the lease.",
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "Run an explicit bounded sequence of steps.",
+            "required": [
+              "action",
+              "session_id",
+              "lease",
+              "expected_epoch",
+              "steps"
+            ],
+            "properties": {
+              "action": {
+                "const": "run",
+                "description": "Run explicit sequence steps."
+              },
+              "session_id": {
+                "type": "string",
+                "description": "Session UUID issued by godot_session start.",
+                "minLength": 1,
+                "maxLength": 80,
+                "pattern": "^[A-Za-z0-9_-]{1,80}$"
+              },
+              "lease": {
+                "type": "string",
+                "description": "Opaque mutation lease token. Required for reset, intent, advance, capture, renew, release, and stop.",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "expected_epoch": {
+                "type": "integer",
+                "description": "Epoch the caller believes is current. Commands from before reset are rejected.",
+                "minimum": 0,
+                "maximum": 1000000000
+              },
+              "steps": {
+                "type": "array",
+                "description": "Ordered steps (1 to 64, total advance ticks <= 2400, total samples <= 120).",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "description": "One sequence step.",
+                  "required": [
+                    "kind"
+                  ],
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "description": "Step operation kind.",
+                      "enum": [
+                        "reset",
+                        "resume",
+                        "intent",
+                        "advance",
+                        "sample"
+                      ]
+                    },
+                    "scenario_id": {
+                      "type": "string",
+                      "description": "Scenario id (required for reset).",
+                      "minLength": 1,
+                      "maxLength": 80
+                    },
+                    "seed": {
+                      "type": "integer",
+                      "description": "Uint32 seed (required for reset).",
+                      "minimum": 0,
+                      "maximum": 4294967295
+                    },
+                    "intent_id": {
+                      "type": "string",
+                      "description": "Intent id (required for intent).",
+                      "minLength": 1,
+                      "maxLength": 80
+                    },
+                    "values": {
+                      "type": "object",
+                      "description": "Intent values object (required for intent)."
+                    },
+                    "hold_ticks": {
+                      "type": "integer",
+                      "description": "Hold ticks for timed intents (1 to 600).",
+                      "minimum": 1,
+                      "maximum": 600
+                    },
+                    "ticks": {
+                      "type": "integer",
+                      "description": "Ticks to commit for advance (1 to 600).",
+                      "minimum": 1,
+                      "maximum": 600
+                    },
+                    "sample_every": {
+                      "type": "integer",
+                      "description": "Optional snapshot interval in ticks during advance (1 to 600).",
+                      "minimum": 1,
+                      "maximum": 600
+                    },
+                    "label": {
+                      "type": "string",
+                      "description": "Optional label attached to trace points from this step.",
+                      "minLength": 1,
+                      "maxLength": 80
+                    }
+                  }
+                },
+                "minItems": 1,
+                "maxItems": 64,
+                "uniqueItems": false
+              },
+              "sections": {
+                "type": "array",
+                "description": "Optional section filter applied to every trace point.",
+                "items": {
+                  "type": "string",
+                  "description": "State section name (lowercase ASCII and underscores, 1 to 32 chars).",
+                  "minLength": 1,
+                  "maxLength": 32,
+                  "pattern": "^[a-z_]{1,32}$"
+                },
+                "minItems": 1,
+                "maxItems": 32,
+                "uniqueItems": true
+              },
+              "include_events": {
+                "type": "boolean",
+                "description": "Include events produced during steps (capped at 500)."
+              },
+              "auto_renew_lease": {
+                "type": "boolean",
+                "description": "Keep renewing the mutation lease between steps (default true)."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "Replay a saved gameplay recording deterministically in a controlled session.",
+            "required": [
+              "action",
+              "session_id",
+              "lease",
+              "expected_epoch",
+              "recording_id"
+            ],
+            "properties": {
+              "action": {
+                "const": "replay",
+                "description": "Replay a saved recording file."
+              },
+              "session_id": {
+                "type": "string",
+                "description": "Session UUID issued by godot_session start.",
+                "minLength": 1,
+                "maxLength": 80,
+                "pattern": "^[A-Za-z0-9_-]{1,80}$"
+              },
+              "lease": {
+                "type": "string",
+                "description": "Opaque mutation lease token. Required for reset, intent, advance, capture, renew, release, and stop.",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "expected_epoch": {
+                "type": "integer",
+                "description": "Epoch the caller believes is current. Commands from before reset are rejected.",
+                "minimum": 0,
+                "maximum": 1000000000
+              },
+              "recording_id": {
+                "type": "string",
+                "description": "Recording file stem under artifacts/godot-mcp/recordings.",
+                "minLength": 1,
+                "maxLength": 80,
+                "pattern": "^[A-Za-z0-9_-]{1,80}$"
+              },
+              "start_step": {
+                "type": "integer",
+                "description": "Zero-based step index to continue from (default 0 starts with scenario reset).",
+                "minimum": 0,
+                "maximum": 100000
+              },
+              "sample_every": {
+                "type": "integer",
+                "description": "Snapshot interval in ticks across advance steps (1 to 600). Default 30.",
+                "minimum": 1,
+                "maximum": 600
+              },
+              "sections": {
+                "type": "array",
+                "description": "Optional section filter applied to every trace point.",
+                "items": {
+                  "type": "string",
+                  "description": "State section name (lowercase ASCII and underscores, 1 to 32 chars).",
+                  "minLength": 1,
+                  "maxLength": 32,
+                  "pattern": "^[a-z_]{1,32}$"
+                },
+                "minItems": 1,
+                "maxItems": 32,
+                "uniqueItems": true
+              },
+              "include_events": {
+                "type": "boolean",
+                "description": "Include events produced during replay (capped at 500)."
+              },
+              "auto_renew_lease": {
+                "type": "boolean",
+                "description": "Keep renewing the mutation lease during replay (default true)."
+              },
+              "max_ticks": {
+                "type": "integer",
+                "description": "Maximum total advance ticks to replay in this call (1 to 36000). Default 3600.",
+                "minimum": 1,
+                "maximum": 36000
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  "result": {
+    "type": "object",
+    "additionalProperties": false,
+    "description": "Common tool result. Domain failures use ok false and error. Artifacts never contain caller-supplied paths.",
+    "required": [
+      "ok",
+      "request_id",
+      "artifacts"
+    ],
+    "properties": {
+      "ok": {
+        "type": "boolean",
+        "description": "False for domain, validation, and process failures."
+      },
+      "request_id": {
+        "type": "string",
+        "description": "Id of this host call."
+      },
+      "project_id": {
+        "type": "string",
+        "description": "Project id when the call was bound to one."
+      },
+      "session_id": {
+        "type": "string",
+        "description": "Session id when the call was bound to one."
+      },
+      "source_digest": {
+        "type": "string",
+        "description": "Hex digest of the source revision the call observed or launched."
+      },
+      "epoch": {
+        "type": "integer",
+        "description": "Fixture epoch after the call, when known.",
+        "minimum": 0
+      },
+      "tick": {
+        "type": "integer",
+        "description": "Fixture tick after the call, when known.",
+        "minimum": 0
+      },
+      "data": {
+        "description": "Tool-specific payload. Units are stated by the tool description."
+      },
+      "error": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "code",
+          "message",
+          "retryable",
+          "details"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "Stable error code."
+          },
+          "message": {
+            "type": "string",
+            "description": "Human-readable failure."
+          },
+          "retryable": {
+            "type": "boolean",
+            "description": "True when a later call may succeed without a source change."
+          },
+          "details": {
+            "description": "Structured details such as expected, actual, and tolerance. Null when absent."
+          }
+        }
+      },
+      "artifacts": {
+        "type": "array",
+        "description": "Artifact ids created by this call.",
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "artifact_id",
+            "kind",
+            "sha256",
+            "byte_length",
+            "media_type"
+          ],
+          "properties": {
+            "artifact_id": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string"
+            },
+            "sha256": {
+              "type": "string",
+              "description": "SHA-256 hex of the artifact bytes."
+            },
+            "byte_length": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "media_type": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    }
+  }
+}
