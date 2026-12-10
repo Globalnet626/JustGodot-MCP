@@ -922,13 +922,13 @@
                 "properties": {
                   "forward": {
                     "type": "number",
-                    "description": "Normalized forward command, unitless, -1 to 1. Positive moves toward chassis/world -Z (2 m/s immediate in the fixture; 8 m/s cruise / 18 m/s boost in Cockpit Test) when authorized.",
+                    "description": "Normalized forward command, unitless, -1 to 1. Positive moves toward chassis/world -Z when authorized.",
                     "minimum": -1,
                     "maximum": 1
                   },
                   "strafe": {
                     "type": "number",
-                    "description": "Normalized strafe command, unitless, -1 to 1. Positive moves toward chassis/world +X (2 m/s immediate in the fixture; 8 m/s cruise / 18 m/s boost in Cockpit Test) when authorized.",
+                    "description": "Normalized strafe command, unitless, -1 to 1. Positive moves toward chassis/world +X when authorized.",
                     "minimum": -1,
                     "maximum": 1
                   }

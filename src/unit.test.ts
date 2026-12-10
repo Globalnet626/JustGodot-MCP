@@ -504,10 +504,8 @@ test("digest covers GLB and .import assets, and registry matches check_resources
   const d3 = sourceDigest(root, "4.7.2", { pipeline: "v0" });
   assert.notEqual(d3, d2);
 
-  const repoRoot = repoRootFromPackage();
   const fixture = fixtureRootOrNull();
   for (const [projectName, checkerPath] of [
-    ["Cockpit Test", path.join(repoRoot, "game", "addons", "agent_bridge", "check_resources.gd")],
     ["Godot MCP Fixture", fixture ? path.join(fixture, "addons", "agent_bridge", "check_resources.gd") : null],
   ] as const) {
     if (!checkerPath || !fs.existsSync(checkerPath)) continue;
@@ -757,9 +755,9 @@ test("host state sections, capture preservation, project isolation, and list/tok
             renderer: "Dummy/gl_compatibility",
             images: [{
               id: "cap_1",
-              target: "instrument_primary",
+              target: "instrument",
               role: "instrument_subviewport",
-              camera_or_target_id: "instrument_primary",
+              camera_or_target_id: "instrument",
               width: 4,
               height: 4,
               byte_length: payload.length,
@@ -1151,7 +1149,7 @@ test("multi-target capture leaves no stranded artifacts when quota rejects the s
             renderer: "Dummy",
             images: [
               { id: "cap_a", target: "primary", role: "primary", camera_or_target_id: "primary", width: 4, height: 4, byte_length: pngA.length, sha256: shaA },
-              { id: "cap_b", target: "instrument_primary", role: "instrument_subviewport", camera_or_target_id: "instrument_primary", width: 4, height: 4, byte_length: pngB.length, sha256: shaB },
+              { id: "cap_b", target: "instrument", role: "instrument_subviewport", camera_or_target_id: "instrument", width: 4, height: 4, byte_length: pngB.length, sha256: shaB },
             ],
           });
         } else if (req.method === "pull_artifact") {
@@ -1569,8 +1567,8 @@ test("Point #5: comparePngs, godot_artifact diff and as_image caps, and godot_se
   process.env.GODOT_MCP_ALLOWED_ROOTS = root;
   const cfg = loadConfig({ killOnClose: false, runId: "run_prune_curr" });
   const store = new ArtifactStore(cfg.runDir, cfg.runId, cfg.maxArtifactBytes);
-  const a1 = store.put("capture", red, "image/png", { target: "instrument_primary" });
-  const a2 = store.put("capture", green, "image/png", { target: "instrument_primary" });
+  const a1 = store.put("capture", red, "image/png", { target: "instrument" });
+  const a2 = store.put("capture", green, "image/png", { target: "instrument" });
   const txt = store.put("validation-log", Buffer.from("log", "utf8"), "text/plain", {});
   const bigPng = store.put("capture", Buffer.concat([red, Buffer.alloc(4_000_000)]), "image/png", { target: "primary" });
 

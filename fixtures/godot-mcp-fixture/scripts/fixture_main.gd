@@ -105,7 +105,7 @@ func _encode_target(target: String) -> Dictionary:
 
 func _build_visuals() -> void:
 	var camera := Camera3D.new()
-	camera.name = "CockpitCamera"
+	camera.name = "PrimaryCamera"
 	camera.position = Vector3(0, 1.2, 2.4)
 	camera.current = true
 	add_child(camera)
@@ -125,7 +125,7 @@ func _build_visuals() -> void:
 	backdrop.size = Vector2(VIEW_SIZE)
 	layer.add_child(backdrop)
 	var label := Label.new()
-	label.text = "COCKPIT"
+	label.text = "PRIMARY"
 	label.position = Vector2(16, 18)
 	label.add_theme_font_size_override("font_size", 42)
 	label.add_theme_color_override("font_color", Color(1, 1, 1))
