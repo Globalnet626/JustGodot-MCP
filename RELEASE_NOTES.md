@@ -18,7 +18,7 @@ arbitrary methods, or write node properties. What is registered is host metadata
 ## Install
 
 ```powershell
-git clone https://github.com/Globalnet626/godot-mcp.git
+git clone https://github.com/Globalnet626/JustGodot-MCP.git
 cd godot-mcp
 npm ci
 npm run build

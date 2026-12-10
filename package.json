@@ -37,11 +37,11 @@
   ],
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Globalnet626/godot-mcp.git"
+    "url": "git+https://github.com/Globalnet626/JustGodot-MCP.git"
   },
-  "homepage": "https://github.com/Globalnet626/godot-mcp#readme",
+  "homepage": "https://github.com/Globalnet626/JustGodot-MCP#readme",
   "bugs": {
-    "url": "https://github.com/Globalnet626/godot-mcp/issues"
+    "url": "https://github.com/Globalnet626/JustGodot-MCP/issues"
   },
   "bin": {
     "godot-mcp": "dist/mcp-stdio.js"
