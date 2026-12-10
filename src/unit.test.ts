@@ -1372,7 +1372,7 @@ test("observe-only session stays lease-free, rejects mutations, records markers/
     action: "start",
     project_id: "p_1",
     validation_id: "v_1",
-    scene_id: "cockpit_test",
+    scene_id: "arena_test",
     mode: "observe_vr",
     controlled: false,
   }).ok, true);
@@ -1572,7 +1572,7 @@ test("Point #5: comparePngs, godot_artifact diff and as_image caps, and godot_se
   const a1 = store.put("capture", red, "image/png", { target: "instrument_primary" });
   const a2 = store.put("capture", green, "image/png", { target: "instrument_primary" });
   const txt = store.put("validation-log", Buffer.from("log", "utf8"), "text/plain", {});
-  const bigPng = store.put("capture", Buffer.concat([red, Buffer.alloc(4_000_000)]), "image/png", { target: "cockpit" });
+  const bigPng = store.put("capture", Buffer.concat([red, Buffer.alloc(4_000_000)]), "image/png", { target: "primary" });
 
   // Prepare runs and sessions for prune protection verification.
   const oldDate = new Date(Date.now() - 10 * 24 * 3600_000);
@@ -2085,7 +2085,7 @@ test("observe_only rendered capture works without lease and allow_shutdown honor
     action: "start",
     project_id: "p1",
     validation_id: "v1",
-    scene_id: "cockpit_test",
+    scene_id: "arena_test",
     mode: "observe_vr",
     controlled: false,
     allow_shutdown: false,
@@ -2094,7 +2094,7 @@ test("observe_only rendered capture works without lease and allow_shutdown honor
     action: "start",
     project_id: "p1",
     validation_id: "v1",
-    scene_id: "cockpit_test",
+    scene_id: "arena_test",
     mode: "rendered",
     controlled: false,
     observe_only: true,
@@ -2104,7 +2104,7 @@ test("observe_only rendered capture works without lease and allow_shutdown honor
     action: "start",
     project_id: "p1",
     validation_id: "v1",
-    scene_id: "cockpit_test",
+    scene_id: "arena_test",
     mode: "headless",
     controlled: false,
     allow_shutdown: false,
@@ -2142,7 +2142,7 @@ test("observe_only rendered capture works without lease and allow_shutdown honor
             epoch: 1,
             tick: 12,
             renderer: "gl_compatibility",
-            images: [{ id: "img1", target: "cockpit", role: "cockpit", camera_or_target_id: "c1", width: 4, height: 4, byte_length: png.length, sha256: sha }],
+            images: [{ id: "img1", target: "primary", role: "primary", camera_or_target_id: "c1", width: 4, height: 4, byte_length: png.length, sha256: sha }],
           }, sessionId)}\n`);
         } else if (req.method === "pull_artifact") {
           const offset = Number(req.params?.offset ?? 0);
@@ -2162,7 +2162,7 @@ test("observe_only rendered capture works without lease and allow_shutdown honor
     session_id: sessionId,
     project_id: projectIdFor(root),
     project_path: root,
-    scene_id: "cockpit_test",
+    scene_id: "arena_test",
     mode: "rendered",
     controlled: false,
     observe_only: true,
@@ -2183,7 +2183,7 @@ test("observe_only rendered capture works without lease and allow_shutdown honor
       session_id: sessionId,
       lease: "unexpected",
       expected_epoch: 1,
-      targets: ["cockpit"],
+      targets: ["primary"],
     });
     assert.equal(withLease.ok, false);
     assert.equal(withLease.error?.code, "OBSERVE_ONLY");
@@ -2191,7 +2191,7 @@ test("observe_only rendered capture works without lease and allow_shutdown honor
     const leaseFree = await host.call("godot_capture", {
       session_id: sessionId,
       expected_epoch: 1,
-      targets: ["cockpit"],
+      targets: ["primary"],
     });
     assert.equal(leaseFree.ok, true, JSON.stringify(leaseFree));
     assert.equal((leaseFree.data as { manifests: unknown[] }).manifests.length, 1);
@@ -2236,7 +2236,7 @@ test("observe_only rendered capture works without lease and allow_shutdown honor
         session_id: noStopId,
         project_id: projectIdFor(root),
         project_path: root,
-        scene_id: "cockpit_test",
+        scene_id: "arena_test",
         mode: "rendered",
         controlled: false,
         observe_only: true,
@@ -2271,7 +2271,7 @@ test("observe_only rendered capture works without lease and allow_shutdown honor
           session_id: bridgeBlockId,
           project_id: projectIdFor(root),
           project_path: root,
-          scene_id: "cockpit_test",
+          scene_id: "arena_test",
           mode: "rendered",
           controlled: false,
           observe_only: true,
@@ -2301,7 +2301,7 @@ test("observe_only rendered capture works without lease and allow_shutdown honor
             session_id: obsOnlyBridgeId,
             project_id: projectIdFor(root),
             project_path: root,
-            scene_id: "cockpit_test",
+            scene_id: "arena_test",
             mode: "rendered",
             controlled: false,
             observe_only: true,
@@ -2334,7 +2334,7 @@ test("observe_only rendered capture works without lease and allow_shutdown honor
             session_id: idleDropId,
             project_id: projectIdFor(root),
             project_path: root,
-            scene_id: "cockpit_test",
+            scene_id: "arena_test",
             mode: "rendered",
             controlled: false,
             observe_only: true,
@@ -2373,7 +2373,7 @@ test("observe_only rendered capture works without lease and allow_shutdown honor
             session_id: closeRefuseId,
             project_id: projectIdFor(root),
             project_path: root,
-            scene_id: "cockpit_test",
+            scene_id: "arena_test",
             mode: "rendered",
             controlled: false,
             observe_only: true,
@@ -2420,7 +2420,7 @@ test("observe_only rendered capture works without lease and allow_shutdown honor
 });
 
 test("test-runner rejects symlinked suite script paths and parses INTERACTION_TEST_JSON", async () => {
-  // Only the monorepo ships the cockpit project; a standalone checkout still
+  // The game project lives in the private monorepo; a standalone checkout still
   // exercises the parser without inventing a suite registration.
   const gameRoot = path.join(repoRootFromPackage(), "game");
   const suites = fs.existsSync(gameRoot) ? registeredTestSuites(gameRoot) : [];
@@ -2450,51 +2450,6 @@ test("test-runner rejects symlinked suite script paths and parses INTERACTION_TE
     } catch { /* ignore */ }
     fs.rmSync(proj, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
     fs.rmSync(extDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
-  }
-});
-
-test("Windows launcher cmd scripts parse quoting, spaces, exclamation marks, and --no-record", {
-  skip: process.platform !== "win32" || !fs.existsSync(path.join(repoRootFromPackage(), "play-cockpit.cmd")),
-}, () => {
-  const workspaceRoot = repoRootFromPackage();
-  const tmp = mkdtempReal("godot-mcp-cmd-");
-  try {
-    for (const scriptName of ["play-cockpit.cmd", "play-cockpit-vr.cmd"]) {
-      const src = fs.readFileSync(path.join(workspaceRoot, scriptName), "utf8");
-      const patched = src
-        .replace(/if not exist "%ROOT%game\\\.godot\\imported"[\s\S]*?\)\r?\n/, "")
-        .replace(/start "" "%GODOT%"[^\r\n]*/g, (m) => `echo LAUNCH: ${m.replace(/start "" /, "")}`);
-      const bat = path.join(tmp, scriptName);
-      fs.writeFileSync(bat, patched);
-
-      const noRec = spawnSync("cmd.exe", ["/d", "/c", `""${bat}" --no-record"`], { encoding: "utf8", windowsVerbatimArguments: true });
-      assert.equal(noRec.status, 0, noRec.stderr);
-      assert.equal(noRec.stdout.includes("--record-input"), false);
-      assert.equal(noRec.stdout.includes(`--path "${tmp}\\game"`), true);
-
-      const defRec = spawnSync("cmd.exe", ["/d", "/c", `""${bat}""`], { encoding: "utf8", windowsVerbatimArguments: true });
-      assert.equal(defRec.status, 0, defRec.stderr);
-      assert.equal(defRec.stdout.includes("--record-input"), true);
-      const expectedPrefix = scriptName.includes("-vr") ? "rec_vr_" : "rec_desktop_";
-      assert.match(defRec.stdout, new RegExp(`"--record-out=[^"]*${expectedPrefix}\\d{8}_\\d{6}\\.json"`), defRec.stdout);
-      assert.equal(defRec.stdout.includes(`${expectedPrefix}session_`), false, defRec.stdout);
-
-      for (const [argStr, expectedOut] of [
-        ['--record-out "C:\\tmp dir\\a!b.json"', '"--record-out=C:\\tmp dir\\a!b.json"'],
-        ['--record-out=C:\\tmp\\plain!1.json', '"--record-out=C:\\tmp\\plain!1.json"'],
-        ['"--record-out=C:\\tmp dir\\quoted_whole!2.json"', '"--record-out=C:\\tmp dir\\quoted_whole!2.json"'],
-        ['--record-out="C:\\tmp dir\\quoted_val!3.json"', '"--record-out=C:\\tmp dir\\quoted_val!3.json"'],
-        ['--record-out "C:\\tmp dir\\Paren (a) & b!4.json"', '"--record-out=C:\\tmp dir\\Paren (a) & b!4.json"'],
-      ] as const) {
-        const res = spawnSync("cmd.exe", ["/d", "/c", `""${bat}" ${argStr}"`], { encoding: "utf8", windowsVerbatimArguments: true });
-        assert.equal(res.status, 0, `${scriptName} failed for ${argStr}: ${res.stderr}`);
-        assert.equal(res.stdout.includes("--record-input"), true);
-        assert.equal(res.stdout.includes(expectedOut), true, `Missing ${expectedOut} in:\n${res.stdout}`);
-        assert.equal(res.stdout.includes(`--path "${tmp}\\game"`), true);
-      }
-    }
-  } finally {
-    fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
   }
 });
 
@@ -2774,7 +2729,7 @@ test("recording tracking validation, listRecordings metadata, and chunked replay
           } else if (iid === "turn_mode") {
             queuedSwitches = [];
             producedEvents.push({ seq: nextEventSeq++, type: "turn_mode_changed", mode: String((req.params?.values as { mode?: string } | undefined)?.mode ?? "snap") });
-          } else if (iid === "cockpit_command" && (req.params?.values as { command?: string } | undefined)?.command === "pause") {
+          } else if ((iid === "command" || iid === "cockpit_command") && (req.params?.values as { command?: string } | undefined)?.command === "pause") {
             paused = !paused;
             if (paused) gripped = false;
             queuedSwitches = [];
