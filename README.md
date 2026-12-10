@@ -1,4 +1,4 @@
-# Godot MCP
+#Just Godot MCP
 
 Small agent feedback loop for registered Godot projects: validate GDScript, launch a registered scene, read structured state, queue semantic intents, reset and advance a controlled scenario, and return logs or PNG evidence with a real failure status.
 
