@@ -1,62 +1,64 @@
 # Just Godot MCP
 
-Small agent feedback loop for registered Godot projects: validate GDScript, launch a registered scene, read structured state, queue semantic intents, reset and advance a controlled scenario, and return logs or PNG evidence with a real failure status.
+An MCP host for Godot 4 projects. It gives a coding agent a way to check its work: validate GDScript, launch a registered scene, read structured state, queue semantic intents, step a controlled scenario, and get logs or PNG files back with an exit code.
 
-Agents still edit source with their own filesystem tools. This host does not eval GDScript, call arbitrary methods, or write arbitrary node properties.
+A project opts in by shipping a small bridge addon and getting an entry in the host's registry. Agents still edit source with their own tools. The host does not evaluate GDScript, call arbitrary methods, or write node properties.
 
-What is registered is host metadata, not caller input: a project must match a named entry in `src/registry.ts` (scene ids, launch sizes, resource-check lists, test suites, scenario ids). The shipped sample project is `fixtures/godot-mcp-fixture`, matched by its `project.godot` name `Godot MCP Fixture`, so a copied fixture still resolves.
+## What the host reports
 
-## Tested runtime
+- validation: engine import, then a parse check per script, bound to a source digest
+- launch: an authenticated handshake, or a named failure code
+- behaviour: committed tick numbers, section state, and displacement after queued intents
+- visuals: registered capture targets written as PNG artifacts, diffable by pixel
+- regressions: registered headless test suites with per-suite exit codes
+
+Every result is one JSON envelope:
+
+```json
+{
+  "ok": false,
+  "request_id": "req_...",
+  "artifacts": [],
+  "error": { "code": "EPOCH_MISMATCH", "message": "...", "retryable": true, "details": null },
+  "epoch": 3,
+  "tick": 60
+}
+```
+
+`error.retryable` is the field a recovery loop reads. `request_id` correlates the call with the run logs.
+
+## How it works
+
+```
+MCP client (stdio)  ->  godot-mcp host  ->  127.0.0.1 bridge  ->  your scene's sim facade
+                        validates,          token-authenticated     implements the facade
+                        leases, artifacts   newline-JSON over TCP
+```
+
+The host owns the process, the lease and the artifacts. Your project owns the simulation. The interface between them is the facade in Plug 2.
+
+## Requirements
 
 | Piece | Value |
 | --- | --- |
-| MCP SDK | `@modelcontextprotocol/sdk@1.32.2` (MIT), stdio |
-| Negotiated protocol | `2025-11-25`, negotiated by the SDK's own stdio client in `npm run smoke`. The SDK also accepts `2025-06-18`, `2025-03-26`, `2024-11-05`, and `2024-10-07`. |
-| Cursor IDE | Not verified. The example config below is a candidate for Cursor's stdio MCP client. This repository has not attached the server to Cursor or completed an IDE tool call. |
-| Zod | `zod@4.6.7` (MIT). Direct `zod@3.25.76` was replaced because [GHSA-mrhx-c7xc-m3w5](https://github.com/advisories/ghsa-mrhx-c7xc-m3w5) is patched in 4.6.6 and later. The SDK peer range `^3.25 \|\| ^4.0` accepts 4.6.7. |
-| Dependencies | `npm audit --omit=dev` reports no advisories. `cross-spawn` is pinned to `7.1.2` by `overrides`; 7.0.6 carried three Windows advisories. Only the SDK's stdio *client* (used by `npm run smoke`) imports it. |
-| Node.js | `engines` is `>=22.13.0`. Full acceptance passed on Node.js **24.22.3 LTS** and on the installed **v25.9.0**. |
-| Godot | `4.7.2.stable.mono.official` |
-| Platform | Windows only (see below) |
+| Platform | Windows only. Process identity uses PowerShell CIM, cleanup uses `tasklist`/`taskkill`, and OpenXR discovery reads the registry. `loadConfig` throws a named error on other platforms. |
+| Node.js | `>=22.13.0`. The unit suite passes on 24.22.3 LTS and on 25.9.0. |
+| Godot | 4.7.2 stable, Windows executable. Resolved from `GODOT_MCP_ENGINE`, then the workspace layout, then `PATH`. |
+| MCP SDK | `@modelcontextprotocol/sdk@1.32.2`, stdio, protocol `2025-11-25` with older revisions accepted |
 
-The host launches the non-console Windows executable, not the `_console` wrapper: in a probe the console wrapper's process id differed from `OS.get_process_id()` inside the engine, while the non-console executable's id matched and `--headless` still returned script output on stdout.
-
-## Platform
-
-v0 is **Windows only**. Process identity uses PowerShell CIM (`Get-CimInstance Win32_Process`), engine cleanup uses `tasklist`/`taskkill`, and OpenXR runtime discovery reads the Windows registry. `loadConfig` fails immediately with a named error on other platforms rather than degrading into a misleading `HOST_BUSY`.
-
-The engine is found in this order: `GODOT_MCP_ENGINE`, then `<workspace>/tools/godot/4.7.2-stable/Godot_v4.7.2-stable_mono_win64/Godot_v4.7.2-stable_mono_win64.exe`, then `PATH`.
-
-## License
-
-MIT. See [LICENSE](LICENSE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
-
-## Setup
-
-From the repository root:
+## Install
 
 ```powershell
+git clone https://github.com/Globalnet626/JustGodot-MCP.git
+cd JustGodot-MCP
 npm ci
 npm run build
-node --test dist/unit.test.js
-node dist/cli.js acceptance
+node --test dist/unit.test.js    # no engine launch required
 ```
 
-`npm ci` installs the lockfile. `tsc` writes `dist/` and is required before the CLI or MCP server will run; `dist/` is not committed. Acceptance copies the fixture into the run's scratch directory, so it does not leave a parse error in `fixtures/godot-mcp-fixture`. `npm run cockpit-smoke` and the cockpit launchers exist only in the internal monorepo this package came from and are not part of a standalone checkout.
+`dist/` is not committed. `npm run build` writes it, and `dist/mcp-stdio.js` is the MCP entry point.
 
-A workspace root is required: it is the directory that holds `godot.cmd`, or one carrying a `.godot-mcp-workspace` marker, or whatever `GODOT_MCP_WORKSPACE` names. Artifacts default to `<workspace>/artifacts/godot-mcp`. The sample fixture is found through `GODOT_MCP_FIXTURE`, `fixtures/godot-mcp-fixture`, or (in the monorepo) `tests/godot-mcp-fixture`.
-
-Exit codes: `0` pass, `1` validation or assertion failure, `2` invalid request, `3` engine, bridge, process, or timeout failure.
-
-Unit checks that do not launch Godot:
-
-```powershell
-node --test dist/unit.test.js
-```
-
-## MCP client
-
-Example for Cursor, also saved at [client.mcp.json](client.mcp.json). Replace `<repo>` with this checkout and `<workspace>` with the directory whose projects you want to expose:
+[`client.mcp.json`](client.mcp.json) is a starting point for your client:
 
 ```json
 {
@@ -71,131 +73,271 @@ Example for Cursor, also saved at [client.mcp.json](client.mcp.json). Replace `<
 }
 ```
 
-Protocol JSON stays on stdout. Diagnostics stay on stderr. A domain failure is an MCP tool error whose text is the same JSON object the CLI prints. Schema violations are SDK `InvalidParams` protocol errors.
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `GODOT_MCP_WORKSPACE` | discovered | Workspace root. Otherwise found upward from the package, checking six levels for `godot.cmd` or a `.godot-mcp-workspace` marker. |
+| `GODOT_MCP_ENGINE` | workspace layout, then `PATH` | Absolute path to the Godot executable. |
+| `GODOT_MCP_ALLOWED_ROOTS` | the workspace | Semicolon-separated roots that discovery may enter. |
+| `GODOT_MCP_ARTIFACT_ROOT` | `<workspace>/artifacts/godot-mcp` | Runs, artifacts, state and locks. |
+| `GODOT_MCP_RUN_ID` | generated per process | Pins one run id. Needed for multi-invocation CLI use. |
+| `GODOT_MCP_LEASE_TTL_MS` | `30000` | Mutation lease lifetime. |
+| `GODOT_MCP_IMPORT_MS`, `_LAUNCH_MS`, `_REQUEST_MS`, `_ADVANCE_MS`, `_CAPTURE_MS`, `_STOP_MS` | `120000`, `30000`, `5000`, `15000`, `15000`, `5000` | Per-phase deadlines. |
+| `GODOT_MCP_MAX_ARTIFACTS`, `GODOT_MCP_MAX_ARTIFACT_TOTAL_BYTES` | `512`, `67108864` | Artifact quota per run. |
 
-Published input and result schemas: [schemas/tools.schema.json](schemas/tools.schema.json). Regenerate with `node dist/emit-schemas.js` after changing `src/contract.ts`; the unit suite asserts the committed file matches the generator.
+Protocol JSON goes to stdout and diagnostics to stderr. A domain failure is an MCP tool error whose text is the same JSON the CLI prints. A malformed argument is a JSON-RPC `InvalidParams` error at the transport layer.
 
-## CLI
+## Plugging in a project
 
-```powershell
-node dist/cli.js projects --roots "<repo>/fixtures/godot-mcp-fixture"
-node dist/cli.js validate --project-id <id>
-node dist/cli.js test --project-id <id> --suites logic_test,interaction_test,physics_test
-node dist/cli.js session list --include-ended true
-node dist/cli.js session start --project-id <id> --validation-id <id> --scene-id fixture_main --mode headless --controlled true
-node dist/cli.js session start --project-id <id> --validation-id <id> --scene-id cockpit_test --mode observe_vr --controlled false
-node dist/cli.js session marker --session-id <id> --label comfort_check --note "steady frame pacing"
-node dist/cli.js session report --session-id <id>
-node dist/cli.js session recordings
-node dist/cli.js session prune --max-age-hours 168 --keep-last-runs 20 --dry-run true
-node dist/cli.js state --session-id <id> --sections systems,motion,interaction,audio,objective,performance,recording
-node dist/cli.js scenario reset --session-id <id> --lease <lease> --expected-epoch <n> --scenario-id pad_drill_v1 --seed 12345
-node dist/cli.js scenario resume --session-id <id> --lease <lease> --expected-epoch <n>
-node dist/cli.js scenario advance --session-id <id> --lease <lease> --expected-epoch <n> --ticks 60
-node dist/cli.js sequence run --session-id <id> --lease <lease> --expected-epoch <n> --steps-file steps.json --sections systems,motion,objective
-node dist/cli.js sequence replay --session-id <id> --lease <lease> --expected-epoch <n> --recording-id <id> --start-step 0 --sample-every 30 --max-ticks 3600
-node dist/cli.js replay --file latest --mode rendered
-node dist/cli.js intent --session-id <id> --lease <lease> --expected-epoch <n> --intent-id move --forward 1 --strafe 0 --hold-ticks 60
-node dist/cli.js intent --session-id <id> --lease <lease> --expected-epoch <n> --intent-id boost --active true --hold-ticks 60
-node dist/cli.js intent --session-id <id> --lease <lease> --expected-epoch <n> --intent-id yaw --yaw 1 --hold-ticks 30
-node dist/cli.js capture --session-id <id> --lease <lease> --expected-epoch <n> --targets cockpit,instrument_primary --expected-tick 0
-node dist/cli.js artifact --artifact-id <id> --offset 0 --length 262144
-node dist/cli.js artifact --artifact-id <id> --compare-artifact-id <other-id> --channel-threshold 24
-node dist/cli.js artifact --artifact-id <id> --as-image true
-node dist/cli.js session stop --session-id <id> --lease <lease>
+Five parts, in dependency order. `fixtures/godot-mcp-fixture` demonstrates Plugs 1 to 4.
+
+### Plug 1: the bridge addon
+
+Copy `addons/agent_bridge/` into your project as `res://addons/agent_bridge/agent_bridge.gd` and register it as an autoload in `project.godot`:
+
+```
+[autoload]
+AgentBridge="*res://addons/agent_bridge/agent_bridge.gd"
 ```
 
-`session start` prints the lease token (or `lease: null` for `observe_only` / `observe_vr` sessions; pass `--allow-shutdown false` to keep manual desktop close authority). Keep it for mutating sessions. The bridge token is not printed. `GODOT_MCP_RUN_ID` (8 to 80 safe chars) can pin a shared run id across separate CLI calls (such as `capture` followed by `artifact`). Other cockpit CLI intent flags include `--pitch`, `--roll`, `--click`, `--command`, `--name`, and `--value`.
+The addon listens on `127.0.0.1` only, reads the session token from `GODOT_MCP_TOKEN` at startup and then removes the variable, and requires an authenticated `handshake` before any other method. It forwards allowlisted methods to your scene and returns `UNKNOWN_METHOD` for anything else. Observe-only sessions get `OBSERVE_ONLY` for every mutation. Each mutating call carries `expected_epoch`, and a mismatch is refused by the engine.
 
-## Interactive Recording, Observe-Only VR, and Replay
+### Plug 2: connecting a scene
 
-- **Default-on recording (monorepo-only, the launchers and the cockpit project are not part of this package):** Launching `play-cockpit.cmd` or `play-cockpit-vr.cmd` automatically passes `--record-input` and writes a `godot-mcp-recording-v1` JSON file under `artifacts/godot-mcp/recordings/` (pass `--no-record` to disable, `--record-out <path>` to override). In-game hotkeys: `F9` toggles recording on/off, `F10` records a `manual_f10` marker. Recordings capture switches, safe cockpit commands (`quick_start`, `pause`, `reset`), tunings, turn mode, and locomotion/yaw/boost inputs, plus a deadbanded 20 Hz VR `tracking` track (left/right 6-DOF hand pose, squeeze/grip/panel-reach state, mech arm IK target, thumbstick, and head pose/validity; tracking truncates early to keep total saved recordings under 7 MiB, within the 8 MiB replay bound) automatically replayed with 60 Hz interpolation during `godot_sequence { action: "replay" }`. Live VR tracking/focus safety-stop faults remain observed without forcing controlled pauses during replay. Mid-run (`F9`) recordings emit a preamble for switches, motion tunings, turn mode, and ergonomic/arm tunings (`grab_radius_m`, `arm_scale`, `arm_motion_gain`, `stick_height_m`, `seat_eye_y`).
-- **Easy replay:** Run `replay-recording.cmd` (monorepo-only; the CLI equivalent is `node dist/cli.js replay [--file latest|<recording_id>] [--mode rendered|headless]`) to replay recordings inside `godot_sequence` (auto-continuing across `--start-step` chunks using `complete` / `next_start_step` until the entire recording completes unless `--max-ticks` is explicitly passed).
-- **Observe-only VR (`observe_vr` / `observe_only`):** Lease-free mode for monitoring live PCVR play without risking `clear_inputs`, pause, or lease expiry on bridge disconnect. All mutating RPCs (`reset`, `enqueue_intent`, `advance`, `clear_inputs`, `resume`, `claim`) return `OBSERVE_ONLY`, while `godot_state`, lease-free `godot_capture`, `godot_session marker`, `godot_session report`, and lease-free `godot_session stop` remain available.
-- **Artifacts, inline images, and pruning:** `godot_artifact` supports pairwise PNG delta inspection (`compare_artifact_id`) and inline MCP image attachment (`as_image: true`, PNG <= 3.75 MiB; stdio MCP responses include the image block while the standalone CLI prints JSON metadata only). `godot_session prune` removes stale run directories and ended session records while protecting active sessions, live host run locks, the current run, `keep_last_runs`, and `artifacts/godot-mcp/recordings/`.
+Your scene root connects itself to the addon and exposes four members:
 
-## Fixture oracle
+```gdscript
+func _ready() -> void:
+    get_node("/root/AgentBridge").bind_scene(self)
 
-The sample project (`fixtures/godot-mcp-fixture`, or `tests/godot-mcp-fixture` in the monorepo) is a non-XR harness, not mecha handling. Boot and `cold_start_v1` with seed `12345` set tick 0, position and velocity at the origin, auxiliary and main power off, mobility disabled, and restraint engaged.
+func simulation() -> Node:            # returns the facade below
+    return $Sim
 
-The simulation steps only when `advance` asks it to. Each tick uses `dt = 1/60` second. Accepted movement is immediate kinematic velocity: full forward is 2 m/s toward world -Z and full strafe is 2 m/s toward world +X, and only when auxiliary power, main power, and mobility are on and restraint is released. There is no acceleration and no collision. A held move starts on the next tick and lasts exactly `hold_ticks`. Switches are latches and do not take `hold_ticks`.
+func renderer_name() -> String:
+    return "forward_plus"
 
-Forward `1` for 60 ticks therefore displaces `(0, 0, -2)` meters. Acceptance allows 0.001 m on that displacement and 0.00001 m/s on the stated velocity. Rejected movement must stay within 0.00001 m of the origin.
-
-The seeded marker is one 32-bit LCG step, shared by `src/oracle.ts` and `fixture_sim.gd`:
-
-```text
-marker = (1664525 * (seed mod 2^32) + 1013904223) mod 2^32
+func begin_capture(params: Dictionary) -> Dictionary:   # kick off the capture
+    ...
 ```
 
-That marker is not Godot's global RNG and is not a claim of cross-platform physics determinism. `event_flood_v1` emits one event per tick so the 10,000-event ring can be tested.
+When the frame is ready, the scene calls `get_node("/root/AgentBridge").finish_capture(result, error)`.
 
-Registered scene ids come from `src/registry.ts`, matched by the `project.godot` name so a copied fixture still resolves:
+### Plug 3: sim facade
 
-| Project name | Scene id | Window | Instrument |
+The addon calls a sim object, which `simulation()` returns:
+
+| Member | Kind | Purpose |
+| --- | --- | --- |
+| `snapshot(after_event: int, limit: int)` | method | Return `epoch`, `tick`, section objects and an event page. Must be safe to call at any time. |
+| `reset_scenario(scenario_id: String, seed: int)` | method | Deterministic cold state. Returns the new `epoch`. |
+| `enqueue(intent_id: String, values: Dictionary, hold_ticks: int)` | method | Queue one intent. Bump `epoch` when the intent changes whether other inputs are valid. |
+| `advance(ticks: int)` | method | Run exactly `ticks` steps at a fixed `1/60 s`, independent of the frame clock. |
+| `resume()` | method | Leave the paused state without touching queued input. |
+| `clear_inputs(new_lease: bool)` | method | Drop queued and held input, then pause the scenario. |
+| `epoch`, `tick`, `paused` | properties | Read on every dispatch. |
+| `record_marker(label: String, note: String)` | optional | Annotate the timeline. Absent, and the method returns `UNSUPPORTED_CAPABILITY`. |
+| `set_replay_tracking(payload: Dictionary)` | optional | Accept recorded input for replay. Absent, and the method returns `supported: false`. |
+
+Return `{ok: true, ...}`, or `{ok: false, error: {code, message, retryable}}`. The host returns that result unchanged.
+
+### Plug 4: scene and suite registration
+
+`src/registry.ts` holds host metadata; callers never supply it. Projects are matched by the `config/name` in `project.godot`.
+
+```ts
+{
+  projectName: "My Game",
+  resources: [
+    "res://scenes/arena.tscn",
+    "res://addons/agent_bridge/agent_bridge.gd",
+  ],
+  scenes: [{
+    sceneId: "arena_test",
+    resPath: "res://scenes/arena_test.tscn",
+    width: 1280, height: 720,
+    instrumentWidth: 512, instrumentHeight: 256,
+  }],
+  scenarios: ["cold_start_v1"],
+  captureTargets: [...],
+  intentIds: [...],
+  testSuites: [{
+    suiteId: "logic_test",
+    scriptResPath: "res://scripts/logic_test.gd",
+    passMarker: "LOGIC_TEST_PASS",
+    jsonPrefix: "LOGIC_TEST_JSON ",   // optional structured block after the marker
+    description: "Pure logic assertions, no rendering.",
+  }],
+  supportsObserveVr: false,           // true allows mode observe_vr
+}
+```
+
+Adding a project means editing this file and running `npm run build`. The registry lists are reported to the agent as `capabilities` on the session, and the facade decides what a scenario id means.
+
+Two vocabularies are not registry data. Intent ids and capture targets are enumerated in `src/contract.ts` and therefore in the published schema, so every caller sees the same fixed sets. Adding an intent or a capture target means editing that file, regenerating `schemas/tools.schema.json` with `node dist/emit-schemas.js`, and teaching the facade the new name.
+
+`resources` is reported during validation; it is not compared automatically against `check_resources.gd`, so keep the two in step yourself.
+
+### Plug 5: resource checker and suites
+
+`res://addons/agent_bridge/check_resources.gd` loads every resource your scene needs and prints `CHECK_RESOURCES_DONE`; missing resources print `RESOURCE_LOAD_FAIL`. This catches a broken `.tscn` that would otherwise exit 0.
+
+Any GDScript runner works as a suite if it quits non-zero on failure and prints its `passMarker`, with an optional JSON block after `jsonPrefix`. Register it as above and call it with `godot_test`.
+
+## Sessions and modes
+
+| Mode | `controlled` | Engine window | Lease | Use |
+| --- | --- | --- | --- | --- |
+| `headless` | true or false | none | yes | Validation, logic, and any check that needs no pixels |
+| `rendered` | true | yes | yes | Deterministic stepping plus capture |
+| `observe_vr` | false | yes, XR | no | Watching a live headset session |
+
+`advance` requires a controlled session. `capture` requires `rendered`; headless returns `UNSUPPORTED_CAPABILITY`. Lease-free monitoring also works with `observe_only: true` regardless of `supportsObserveVr`.
+
+Calls within a session are serialized, including lease expiry. Two simultaneous claims grant one lease, and reset, advance and capture cannot interleave. A session holds at most 32 active or queued calls and returns `QUEUE_FULL` beyond that.
+
+The host keeps the OS session lock until it stops the session or exits, including while idle. A second process gets `HOST_BUSY` and never renews a lease it read from an old file. A new `Host` fails closed when the run lock is already owned.
+
+The MCP server kills its engines on exit. The CLI detaches them and leaves them running, and a session cannot be driven by both at once.
+
+## Agent playbook
+
+The loop, with placeholder ids:
+
+```
+1. projects      -> project_id under the allowed roots
+2. validate      -> validation_id, bound to the source digest
+3. session start -> session_id, epoch, tick and a lease (none for observe_only)
+4. state         -> epoch, tick, sections, events
+5. sequence run  -> intents and advances in one leased call
+6. capture       -> PNG artifacts, rendered sessions only
+7. artifact      -> bytes, pixel diff, or an inline image
+8. session stop  -> release engine, lease and lock
+```
+
+Steps 5 to 7 belong in one call or one process. A dropped socket clears queued input, so an intent queued by one CLI invocation is gone before the next one advances. Use `godot_sequence {action: "run"}` with a steps file, which holds a reset, intents and advances under one lease:
+
+```json
+[
+  { "kind": "reset", "scenario_id": "cold_start_v1", "seed": 12345 },
+  { "kind": "intent", "intent_id": "move", "values": { "forward": 1, "strafe": 0 }, "hold_ticks": 60 },
+  { "kind": "advance", "ticks": 60, "label": "settle" },
+  { "kind": "sample", "label": "after_move" }
+]
+```
+
+Limits: 1 to 64 steps, at most 2400 advance ticks and 120 samples per sequence.
+
+### Epoch and lease
+
+Both values come back from the host and go back unchanged. `expected_epoch` identifies the scenario generation; a reset bumps it, so a stale epoch returns `EPOCH_MISMATCH`. The `lease` is a short-lived mutation credential, hashed at rest, which expires and pauses the scenario. The host revalidates it immediately before each mutating RPC, including across a reconnect. Auto-renew exists for long sequences only.
+
+### CLI caveats
+
+Each CLI invocation is its own host process, with its own run directory and artifact index. Set `GODOT_MCP_RUN_ID` when you want artifact ids from one call to resolve in the next. Start with `--mode rendered --controlled true` if you plan to capture, and take `epoch` from the `session start` result instead of assuming zero.
+
+### Failure codes
+
+| Code | Meaning | What to do |
+| --- | --- | --- |
+| `INVALID_REQUEST`, `SCHEMA` | Bad shape, unknown flag, or a value outside its enum | Fix the call. Exit 2. |
+| `SCENE_NOT_REGISTERED` | Scene id is not in the registry | Add it to `src/registry.ts`. Exit 2. |
+| `NOT_FOUND` | Unknown project, session, artifact or validation id | Re-discover. |
+| `VALIDATION_FAILED` | The stored validation did not pass | Read `diagnostics` and the log artifacts, fix the source, validate again. |
+| `SOURCE_CHANGED`, `ENGINE_CHANGED` | Digest or engine version moved since validation | Validate again. |
+| `STALE_SESSION` | Session record no longer matches the engine | Stop it and start a new session. |
+| `EPOCH_MISMATCH`, `TICK_MISMATCH` | Caller state is older or newer than the runtime | Re-read `godot_state` and retry with current values. |
+| `LEASE_REQUIRED`, `LEASE_EXPIRED` | Missing or expired credential | Claim again. Input held before expiry was cleared. |
+| `LEASE_BUSY` | Another owner holds the lease | Release it or wait for expiry. |
+| `PAUSED` | Scenario is paused | `resume`. |
+| `CONTROLLED_REQUIRED` | `advance` on a real-time session | Start a controlled session. |
+| `OBSERVE_ONLY` | Mutation in a monitoring session | Read-only tools only. |
+| `QUEUE_FULL` | More than 32 outstanding calls on one session | Serialize. |
+| `HOST_BUSY` | Another host holds the session or run lock | Wait or stop the other host. Do not delete a lock file whose pid is alive. |
+| `PORT_IN_USE` | Bridge port was taken | Start again; a new port is chosen. |
+| `UNSUPPORTED_CAPABILITY` | The scene cannot do that, such as headless capture | Start a `rendered` session for capture. |
+| `NOT_READY`, `CAPTURE_FAILED` | The bridge or scene had not finished starting, or the capture failed | Read the log artifact and retry once. |
+| `ARTIFACT_QUOTA` | Run hit the artifact count or byte budget | Prune, or raise the quota. |
+| `SHUTDOWN_DISABLED` | Remote stop is off for this session | Stop it from the host side. |
+| `ENGINE_FAILED`, `TIMEOUT`, `PROCESS_FAILED`, `PROCESS_CRASHED`, `PROTOCOL_ERROR`, `HANDSHAKE_REJECTED`, `INTERNAL` | Engine, bridge or transport failed | Read the log artifact. Exit 3 for most of these. |
+
+Exit codes: `0` pass, `1` any domain failure not listed below, `2` `INVALID_REQUEST`, `SCHEMA` or `SCENE_NOT_REGISTERED`, `3` `TIMEOUT`, `PROCESS_FAILED`, `PROCESS_CRASHED`, `PORT_IN_USE`, `HANDSHAKE_REJECTED`, `ENGINE_FAILED`, `NOT_READY`, `PROTOCOL_ERROR`, `INTERNAL`, and the XR codes.
+
+## Tool reference
+
+| Tool | Actions | Returns | Call it when |
 | --- | --- | --- | --- |
-| Godot MCP Fixture | `fixture_main` | 320x180 | 160x90 |
-| Cockpit Test | `cockpit_test` | 1280x720 | 512x256 |
+| `godot_projects` | none | `project_id`, path, name, engine availability | First step |
+| `godot_validate` | none | diagnostics, resource check, digest-bound `validation_id` | Before a launch, and after edits |
+| `godot_test` | none | per-suite pass or fail, exit codes, log artifacts | After edits |
+| `godot_session` | `list` `start` `status` `claim` `renew` `release` `marker` `report` `recordings` `prune` `stop` | session records, lease, reports | Lifecycle |
+| `godot_state` | none | snapshot plus one event page, `sections_available` and `sections_absent` | Reading current truth |
+| `godot_scenario` | `reset` `resume` `advance` | committed `epoch` and `tick`, displacement, system states | Making time pass |
+| `godot_intent` | none | acceptance, applied values | Acting |
+| `godot_capture` | none | PNG artifact references per target | Visual evidence |
+| `godot_artifact` | none | bytes, pixel delta, inline image | Diffing frames or reading logs |
+| `godot_sequence` | `run` `replay` | per-step trace, events, loss flags | Multi-step plans in one lease |
 
-`cockpit-smoke` (monorepo only; it needs the `game/` project) validates `game/`, launches `cockpit_test` in controlled rendered mode, and writes a report plus cockpit and instrument PNGs under the run directory. Those captures are the main viewport and the instrument SubViewport, not headset-eye images. The fixture scene remains the 320x180 oracle. Desktop play of the cockpit project is real-time and does not open the bridge; see `game/README.md`.
+There is no node introspection, so `godot_state` is the only window into scene state.
 
-The cockpit sim has its own oracle in `src/cockpit-oracle.ts`: radial 8 m/s cruise / 18 m/s boost caps, deadzone 0.12, acceleration 8 / 16 m/s², braking 12 m/s², and trapezoidal 60 Hz steps with a `CharacterBody3D` capsule sweep against static world geometry. Sixty full-forward ticks from rest are `(0, 0, -4)` m at 8 m/s. Thirty full-strafe ticks are `(1, 0, 0)` m at 4 m/s. Sixty boosted forward ticks reach `(0, 0, -8)` m at 16 m/s, subject to the full-scene contact tolerances. The fixture's immediate 2 m/s oracle above is unchanged. `node dist/cli.js xr-probe` reads the Windows OpenXR runtime list and records a bounded `--vr` launch. It does not prove a headset image. The internal PCVR runbook and maintainer guide live in the monorepo this package came from and are not part of a standalone checkout.
+Input and result schemas are in [`schemas/tools.schema.json`](schemas/tools.schema.json), regenerated with `node dist/emit-schemas.js`. The unit suite asserts the committed file matches its generator.
 
-Cockpit snapshots add `interaction` and `audio` sections. Arm and stick intents apply immediately and do not advance the sim tick. The fixture does not expose those sections.
+### Reading evidence
+
+`godot_state` takes `sections`, and scenes report which sections they have. `godot_sequence` returns `trace`, `events` and the flags `events_incomplete`, `events_dropped` and `events_page_truncated`; when a flag is set, report the trace as incomplete.
+
+`godot_artifact as_image` attaches PNGs inline up to 3.75 MiB, and the CLI prints metadata only. `compare_artifact_id` returns a pixel-diff fraction with a channel threshold.
 
 ## Validation
 
-For each launch the host checks a stored validation whose digest still matches the project. The current validation pipeline (`pipeline: "v1"`) expands source/asset hashing over scene, `.import`, media, and addon files; existing `"v0"` validations and sessions started before upgrading report `SOURCE_CHANGED` / `source_stale` until re-validated. The pipeline, confirmed against this executable's `--help` and a probe project, is:
+A launch needs a stored validation whose digest still matches the project. Validation runs three engine passes:
 
-1. `godot --headless --path <project> --import`
-2. `godot --headless --path <project> --check-only --script <res://...>` for every `.gd` file
-3. `godot --headless --path <project> --script res://addons/agent_bridge/check_resources.gd`
+1. `--headless --path <project> --import`
+2. `--headless --path <project> --check-only --script <res://...>` for every `.gd` file
+3. `--headless --path <project> --script res://addons/agent_bridge/check_resources.gd`
 
-`--import` already starts the editor and quits, so a separate `--editor` flag is not passed. A recognized `Parse Error` fails validation even if the process exits 0. That happened in a probe: `fixture_main.gd` exited 0 while reporting a dependency `SCRIPT ERROR`. The resource checker must print `CHECK_RESOURCES_DONE` and must not print `RESOURCE_LOAD_FAIL`.
+Step 2 launches one engine process per script with a 30 s timeout each, so a large project takes a while. `--import` can rewrite `.import` and `.uid` files in the project.
 
-The mono editor logs `.NET Sdk not found` for SDK `10.0.8` during import. When the project has no `.cs` or `.csproj` files, that diagnostic is `DOTNET_SDK_ABSENT`, severity warning, and does not fail GDScript validation. A project that contains C# sources fails validation instead. No .NET SDK is installed or required for this fixture.
+A recognized `Parse Error` fails validation even when the engine exits 0. The resource checker must print `CHECK_RESOURCES_DONE` and must not print `RESOURCE_LOAD_FAIL`.
 
-## Artifacts and sessions
+The digest covers every file with an extension in the validation set: `.gd`, scenes, resources, shaders, config, `.import` sidecars and common media types. It skips `.godot/`, `.git/` and `.tooling/` at any depth, and `artifacts/` and `node_modules/` at the project root. `.cs` files are not digested.
 
-Evidence is written under `artifacts/godot-mcp/runs/<run_id>/`. The engine reads the bridge token from its environment and then removes the variable. The host keeps a copy under `artifacts/godot-mcp/private/` for recovery and deletes it on clean stop. Persisted session state stores lease token hashes. Artifact reads are scoped to the current run and exclude session credentials.
+A missing .NET SDK is a warning (`DOTNET_SDK_ABSENT`) when the project has no `.cs` or `.csproj` files, and an error when it does.
 
-The host connects only after the engine log contains `AGENT_BRIDGE LISTENING`, so a busy port returns `PORT_IN_USE` without a handshake to whatever is already bound there. Readiness is the authenticated handshake, including the engine process id and its process-start time. The host that starts a session keeps the OS session lock until that host stops the session or exits, including while it is idle between calls. A second process gets `HOST_BUSY` and does not renew a lease it loaded from an older session file.
+## Discovery
 
-Lease expiry, release, and disconnect clear queued commands and held input and pause the scenario. A running session with a live lease resumes from zero input on reconnect. A pre-existing pause survives reconnect. A replacement lease claim clears the previous owner's pause and resumes the scenario.
-
-Calls within one host session are serialized, including lease expiry, so simultaneous claims grant only one lease and captures/reset/advance cannot interleave. Each session admits at most 32 active or queued calls; overflow returns `QUEUE_FULL`.
+`godot_projects` walks the allowed roots and stops at the first `project.godot`. It skips directories named `tools`, `artifacts`, `.godot`, `node_modules`, `.git` and `.tooling` at any depth, so a project under a `tools/` directory is never discovered; pass its parent as an explicit root instead.
 
 ## Security and data handling
 
-- **Child processes get an allowlisted environment.** Engine launches receive system, locale, GPU/OpenXR and `GODOT_*`/`DOTNET_*` variables only, plus the per-session bridge token. Implementing this host with `{ ...process.env }` would hand every engine process the ambient credentials of the shell, MCP client, or CI job that started it.
-- **The bridge is loopback-only.** `127.0.0.1` is hardcoded on both sides; the 32-byte token is compared in full. There is no HTTP endpoint.
-- **The recovery token file is owner-read (0600) and the `private/` directory is 0700.** On Windows, effective access follows the inherited ACL of the artifact root; POSIX modes are a best-effort hint there.
-- **Recordings are sensitive.** Timed head/hand poses, control history, and free-text marker notes are personal data. Keep `recordings/` out of release artifacts, support bundles, and screenshots.
-- **Mutation leases travel through CLI flags** (`--lease`) and are returned in tool results, so they appear in shell history and transcripts. Treat a lease like a session credential and stop the session when you are done.
-- **Engine logs pass through a redaction filter** for `--mcp-token`, `--lease`, `--auth`, `GODOT_MCP_TOKEN`, and JSON `lease`/`token`/`authorization` fields before being stored or returned. Redaction is defence in depth, not a guarantee: a log line can still quote paths.
+Engine processes receive an allowlisted environment: system, locale, profile directories, GPU and OpenXR variables, `GODOT_*`, `DOTNET_*`, `SDL_*` and `OPENXR_*`, plus the session bridge token. An engine runs with your privileges and does not need your shell's credentials.
 
-## Known limitations and roadmap
+The bridge binds to loopback only and authenticates with a 32-byte random token compared in full. The host runs no HTTP server. The recovery token file is written `0600` and `private/` is `0700`; on Windows the effective boundary is the artifact root ACL.
 
-These are known and deliberate for v0; they are not regressions.
+Engine output is redacted before storage or return. The filter covers `--mcp-token=`, `--lease=`, `--auth=`, `--token=`, `GODOT_MCP_TOKEN=` and JSON `lease`, `token`, `expired_lease_token` and `authorization` fields. It matches the `=` form only, so a flag written with a space is not redacted. Log lines still contain paths.
 
-- `Host` (`src/host.ts`) is a god object with eight independent reasons to change (discovery, validation, session lifecycle, leases, bridge RPC, recording/replay, capture, reporting/retention). The intended extraction order is `recording-codec`, `session-controller`, `session-repository`, `engine-process`/`bridge-client`, then validation and retention services.
-- Authorization is revalidated immediately before each mutating RPC, but lease bookkeeping is still spread across handlers and reconnect recovery. A `session-controller` owning queue, lease, and epoch state is the structural fix.
-- Metadata reads/writes in `src/host.ts` (`readJson`/`writeJson`) do not yet route through the same containment and bounded-read policy as session and recording reads.
-- Process identity, `taskkill`, engine version probing, and XR registry discovery use synchronous calls with deadlines up to 15–30 s, which blocks every session's timers while they run.
-- Shutdown drains in-flight calls for at most three seconds and does not cancel validation or test subprocesses.
-- Persisted session records and bridge envelopes are cast to TypeScript types rather than parsed with runtime schemas.
-- The JSON Schema in `schemas/` and the runtime validator are separate implementations of one contract; the schema matches the generator, but it is deliberately broader than runtime validation.
+Leases appear in CLI flags and tool results, so they end up in shell history and transcripts. Recordings and captures hold input traces, timed state and free-text notes. Keep run directories out of releases and support bundles.
 
 ## Limits
 
-- No Quest pairing, Android SDK install, export, or `adb forward`. The bridge listens on loopback only. A later device build would still need `INTERNET` and a per-session token.
-- No C# on the headset path. The fixture and bridge are GDScript.
-- No arbitrary eval, method call, or property write.
-- Headless capture returns `UNSUPPORTED_CAPABILITY`. Cockpit and instrument PNGs are separate and are not headset-eye images. OpenXR composition layers are not claimed to appear in either.
-- Real-time mode rejects `advance` and exact-tick capture. v0 does not step the kinematic fixture from the frame clock.
-- This 60 Hz kinematic loop does not validate RigidBody physics, and a fixed frame rate is not used as proof of determinism.
-- `--import` can refresh caches in the portable `editor_data` directory because the engine is self-contained. The host does not edit those files itself.
-- A dropped authenticated socket clears queued movement. Short CLI processes do not keep that socket open, so queue an intent and advance it in the same process, or use the long-lived MCP server.
-- Windows file ACLs are not a confidentiality boundary for the private token file. The token is kept out of tool results and ordinary logs.
-- Artifact quota defaults to 512 items / 64 MiB per run and can be raised with `GODOT_MCP_MAX_ARTIFACTS` and `GODOT_MCP_MAX_ARTIFACT_TOTAL_BYTES`.
-- SDK stdio smoke is the compatibility check that was actually run (including non-empty advertised `inputSchema` properties and a discriminated tool call). Cursor IDE integration was not.
+- No arbitrary eval, method call, property write or node introspection.
+- Headless sessions cannot capture images and return `UNSUPPORTED_CAPABILITY`.
+- `advance` runs a fixed `1/60 s` simulation step. It makes no claim about engine physics or cross-platform determinism.
+- Real-time sessions reject `advance` and exact-tick capture.
+- Process identity, `taskkill`, engine version probing and OpenXR discovery are synchronous, with deadlines up to 30 s, so they block other sessions while they run.
+- Shutdown drains in-flight calls for at most three seconds and does not cancel validation or test subprocesses.
+- Metadata reads and writes skip the containment and bounded-read policy used for session reads, and persisted records are read without schema validation.
+- A lock file that is empty, corrupt, or owned by a process whose identity cannot be read is never reclaimed automatically. Confirm the pid is dead and delete the file.
+
+## Troubleshooting
+
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| `Could not find a workspace root` | No marker in the package directory or its five parents | Set `GODOT_MCP_WORKSPACE` |
+| `Godot executable was not found` | Not on `PATH`, or an unexpected layout | Set `GODOT_MCP_ENGINE` |
+| `HOST_BUSY` on the first call | Stale lock or a live host | Check `locks/`. A lock whose pid is dead is reclaimed by compare-and-swap. |
+| `SOURCE_CHANGED` right after a good validate | Files changed | Validate again |
+| Artifact id not found in a later CLI call | New run directory per invocation | Pin `GODOT_MCP_RUN_ID` |
+| Fails on a non-Windows host | Platform guard | Expected |
+
+## License
+
+MIT, see [LICENSE](LICENSE). Third-party licenses are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

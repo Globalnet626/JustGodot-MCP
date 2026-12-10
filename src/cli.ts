@@ -185,7 +185,7 @@ async function runReplay(host: Host, args: Parsed): Promise<ToolResult> {
     if (!listed.ok) return listed;
     const recordings = ((listed.data as { recordings?: { recording_id: string }[] }).recordings) ?? [];
     if (recordings.length === 0) {
-      return fail("NOT_FOUND", `No gameplay recordings were found in ${recDir}. Launch play-cockpit.cmd first or press F9 in game.`, false);
+      return fail("NOT_FOUND", `No gameplay recordings were found in ${recDir}. Start a session that records input, then list recordings again.`, false);
     }
     recordingId = recordings[0]!.recording_id;
   } else if (fileArg.includes("/") || fileArg.includes("\\")) {
