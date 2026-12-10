@@ -33,7 +33,7 @@ func renderer_name() -> String:
 
 func begin_capture(params: Dictionary) -> Dictionary:
 	if headless:
-		return _fail("UNSUPPORTED_CAPABILITY", "Headless mode cannot capture cockpit or instrument images.")
+		return _fail("UNSUPPORTED_CAPABILITY", "Headless mode cannot capture images.")
 	if _capture_pending:
 		return _fail("BUSY", "A capture is already running.")
 	if params.has("expected_tick") and params["expected_tick"] != null:
@@ -43,9 +43,9 @@ func begin_capture(params: Dictionary) -> Dictionary:
 	if typeof(targets) != TYPE_ARRAY or targets.is_empty():
 		return _fail("INVALID_REQUEST", "No capture targets were requested.")
 	for target in targets:
-		if str(target) != "cockpit" and str(target) != "instrument_primary":
+		if _canonical_target(str(target)) == "":
 			return _fail("INVALID_REQUEST", "Capture target is not registered.")
-	_capture_targets = targets.duplicate()
+	_capture_targets = targets.map(func(target): return _canonical_target(str(target)))
 	_capture_wait = 2
 	_capture_pending = true
 	instrument.render_target_update_mode = SubViewport.UPDATE_ALWAYS
@@ -79,9 +79,10 @@ func _on_frame_post_draw() -> void:
 		}, null)
 
 func _encode_target(target: String) -> Dictionary:
-	var viewport: Viewport = get_viewport() if target == "cockpit" else instrument
-	var role := "cockpit_spectator" if target == "cockpit" else "instrument_subviewport"
-	var camera_id := "CockpitCamera" if target == "cockpit" else "instrument_primary"
+	var canonical := _canonical_target(str(target))
+	var viewport: Viewport = get_viewport() if canonical == "primary" else instrument
+	var role := "primary_view" if canonical == "primary" else "instrument_view"
+	var camera_id := "PrimaryCamera" if canonical == "primary" else "InstrumentView"
 	var texture := viewport.get_texture()
 	if texture == null:
 		return _fail("CAPTURE_FAILED", "Viewport texture is unavailable.")
@@ -150,3 +151,13 @@ func _build_visuals() -> void:
 
 func _fail(code: String, message: String) -> Dictionary:
 	return {"ok": false, "error": {"code": code, "message": message, "retryable": code == "CAPTURE_FAILED" or code == "BUSY"}}
+
+## Accepts the current target names and the pre-0.1.1 aliases.
+func _canonical_target(target: String) -> String:
+	match target:
+		"primary", "cockpit":
+			return "primary"
+		"instrument", "instrument_primary":
+			return "instrument"
+		_:
+			return ""

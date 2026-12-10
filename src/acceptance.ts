@@ -263,11 +263,11 @@ export async function runAcceptance(): Promise<ToolResult> {
         session_id: sessionId,
         lease,
         expected_epoch: alive.epoch,
-        targets: ["cockpit"],
+        targets: ["primary"],
         expected_tick: alive.tick,
       });
       assert(!headlessCapture.ok && headlessCapture.error?.code === "UNSUPPORTED_CAPABILITY", "headless capture is unsupported", headlessCapture);
-      const bridgeCapture = await host.debugRpc(sessionId, "capture", { expected_epoch: alive.epoch, targets: ["cockpit"], expected_tick: alive.tick });
+      const bridgeCapture = await host.debugRpc(sessionId, "capture", { expected_epoch: alive.epoch, targets: ["primary"], expected_tick: alive.tick });
       assert(bridgeCapture.ok === false && bridgeCapture.error?.code === "UNSUPPORTED_CAPABILITY", "bridge also rejects headless capture", bridgeCapture);
       const status = await host.call("godot_session", { action: "status", session_id: sessionId });
       const epochNow = Number((status.data as { epoch: number }).epoch);
@@ -442,7 +442,7 @@ export async function runAcceptance(): Promise<ToolResult> {
         session_id: renderedId,
         lease: renderedLease,
         expected_epoch: renderedEpoch,
-        targets: ["cockpit", "instrument_primary"],
+        targets: ["primary", "instrument"],
         expected_tick: 0,
       });
       assert(captured.ok, "rendered capture", captured);
@@ -459,7 +459,7 @@ export async function runAcceptance(): Promise<ToolResult> {
         assert(isNonblank(image), "capture is not blank", image);
         decoded.push({ id: manifest.artifact_id, sha: String(manifest.sha256), image });
       }
-      assert(decoded[0]?.sha !== decoded[1]?.sha, "cockpit and instrument captures differ", decoded);
+      assert(decoded[0]?.sha !== decoded[1]?.sha, "the two capture targets differ", decoded);
       evidence.captures = manifests.map((manifest) => path.join(config.runDir, "files", String(manifest.artifact_id)));
       const traversal = await host.call("godot_artifact", { artifact_id: "../secret" });
       assert(!traversal.ok && traversal.error?.code === "ARTIFACT_FORBIDDEN", "path traversal is rejected", traversal);

@@ -18,92 +18,14 @@ import { loadConfig, VALIDATION_OPTIONS } from "./config.js";
 import { discoverProjects, listGdScripts, projectIdFor, sourceDigest, trySourceDigest } from "./discover.js";
 import { hasBlockingDiagnostic, parseGodotOutput, resourceCheckError } from "./diagnostics.js";
 import { comparePngs, differingPixelFraction, decodePng, encodeSolidPng, inspectPng, isNonblank } from "./png.js";
-import { REGISTERED_PROJECTS, registeredTestSuites, resolveRegisteredScene } from "./registry.js";
+import { REGISTERED_PROJECTS, registeredTestSuites, registrationForPath, resolveRegisteredScene } from "./registry.js";
 import { parsePrefixedJson, runRegisteredTestSuite } from "./test-runner.js";
 import { Host } from "./host.js";
 import { acquireLock, mayTerminateProcess, pidAlive } from "./lock.js";
 import { fixtureMarker } from "./oracle.js";
-import { trapezoidRamp } from "./cockpit-oracle.js";
 import { processStartIdentity, readTextIfExists, runEngine, spawnEngine } from "./engine.js";
 import { fixtureRootCandidates, fixtureRootOrNull, repoRootFromPackage } from "./layout.js";
 
-test("cockpit ramp oracle stays separate from the fixture's immediate 2 m", () => {
-  const forward = trapezoidRamp(60, 8, 8, 1 / 60);
-  const strafe = trapezoidRamp(30, 8, 8, 1 / 60);
-  const boost = trapezoidRamp(60, 16, 18, 1 / 60);
-  assert.ok(Math.abs(forward.distance - 4) < 1e-9);
-  assert.ok(Math.abs(forward.speed - 8) < 1e-9);
-  assert.ok(Math.abs(strafe.distance - 1) < 1e-9);
-  assert.ok(Math.abs(strafe.speed - 4) < 1e-9);
-  assert.ok(Math.abs(boost.distance - 8) < 1e-9);
-  assert.ok(Math.abs(boost.speed - 16) < 1e-9);
-  const boostHold = parseToolInput("godot_intent", {
-    session_id: "s",
-    lease: "l",
-    expected_epoch: 1,
-    intent_id: "boost",
-    hold_ticks: 60,
-    values: { active: true },
-  });
-  assert.equal(boostHold.ok, true);
-  const boostRelease = parseToolInput("godot_intent", {
-    session_id: "s",
-    lease: "l",
-    expected_epoch: 1,
-    intent_id: "boost",
-    values: { active: false },
-  });
-  assert.equal(boostRelease.ok, true);
-  const thumbClick = parseToolInput("godot_intent", {
-    session_id: "s",
-    lease: "l",
-    expected_epoch: 1,
-    intent_id: "thumbstick",
-    values: { side: "left", x: 0, y: 1, pose_valid: true, click: true },
-  });
-  assert.equal(thumbClick.ok, true);
-  const grip = parseToolInput("godot_intent", {
-    session_id: "s",
-    lease: "l",
-    expected_epoch: 1,
-    intent_id: "hand_grip",
-    values: { side: "left", pressed: true, pose_valid: true, x: 0, y: 1, z: -0.2 },
-  });
-  assert.equal(grip.ok, true);
-  const far = parseToolInput("godot_intent", {
-    session_id: "s",
-    lease: "l",
-    expected_epoch: 1,
-    intent_id: "hand_grip",
-    values: { side: "left", pressed: true, pose_valid: true, x: 3, y: 0, z: 0 },
-  });
-  assert.equal(far.ok, false);
-  const yaw = parseToolInput("godot_intent", {
-    session_id: "s",
-    lease: "l",
-    expected_epoch: 1,
-    intent_id: "yaw",
-    hold_ticks: 30,
-    values: { yaw: 1 },
-  });
-  assert.equal(yaw.ok, true);
-  const head = parseToolInput("godot_intent", {
-    session_id: "s",
-    lease: "l",
-    expected_epoch: 1,
-    intent_id: "head_sample",
-    values: { yaw: 0.2, pitch: 0.1, roll: 0, valid: true },
-  });
-  assert.equal(head.ok, true);
-  const turned = parseToolInput("godot_intent", {
-    session_id: "s",
-    lease: "l",
-    expected_epoch: 1,
-    intent_id: "turn_mode",
-    values: { mode: "head" },
-  });
-  assert.equal(turned.ok, true);
-});
 
 test("OpenXR enumerable runtimes do not imply a selected default", () => {
   const available = "    C:\\Program Files\\VD\\runtime.json    REG_DWORD    0x0\n    C:\\Disabled.json    REG_DWORD    0x1";
@@ -203,14 +125,11 @@ test("scene registry is project-scoped and keeps the fixture resolution", () => 
   const fixtureScene = resolveRegisteredScene(fixtureCopy, "fixture_main");
   assert.equal(fixtureScene?.resPath, "res://scenes/fixture.tscn");
   assert.deepEqual([fixtureScene?.width, fixtureScene?.height], [320, 180]);
-  assert.equal(resolveRegisteredScene(fixtureCopy, "cockpit_test"), null);
-  fs.writeFileSync(path.join(fixtureCopy, "project.godot"), 'config/name="Cockpit Test"\n');
-  const cockpitScene = resolveRegisteredScene(fixtureCopy, "cockpit_test");
-  assert.equal(cockpitScene?.resPath, "res://scenes/cockpit_test.tscn");
-  assert.deepEqual([cockpitScene?.width, cockpitScene?.height], [1280, 720]);
-  assert.ok((cockpitScene?.instrumentWidth ?? 0) >= 512);
-  assert.ok((cockpitScene?.instrumentHeight ?? 0) >= 256);
+  assert.equal(resolveRegisteredScene(fixtureCopy, "unregistered_scene"), null);
+  fs.writeFileSync(path.join(fixtureCopy, "project.godot"), 'config/name="Unregistered Project"\n');
+  // A project is resolved by name, so an unknown name resolves no scenes at all.
   assert.equal(resolveRegisteredScene(fixtureCopy, "fixture_main"), null);
+  assert.equal(registrationForPath(fixtureCopy), null);
   const realFixtureRoot = fixtureRootOrNull();
   if (realFixtureRoot) {
     const realFixture = resolveRegisteredScene(realFixtureRoot, "fixture_main");
@@ -1017,26 +936,6 @@ test("host state sections, capture preservation, project isolation, and list/tok
     // 9. Point #2: godot_test validates suite allowlist & explicit xr_probe opt-in.
     assert.equal(parseToolInput("godot_test", { project_id: "p_1", suites: ["logic_test", "interaction_test"] }).ok, true);
     assert.equal(parseToolInput("godot_test", { project_id: "p_1", suites: ["Bad-Suite"] }).ok, false);
-    const cockpitCopy = path.join(root, "cockpit-copy");
-    fs.mkdirSync(cockpitCopy, { recursive: true });
-    fs.writeFileSync(path.join(cockpitCopy, "project.godot"), 'config/name="Cockpit Test"\n');
-    const prevAllowed2 = process.env.GODOT_MCP_ALLOWED_ROOTS;
-    process.env.GODOT_MCP_ALLOWED_ROOTS = `${projA};${projB};${emptyDir};${cockpitCopy}`;
-    const host2 = new Host(loadConfig({ killOnClose: false, runId: "run_hygiene_b" }));
-    try {
-      await host2.call("godot_projects", { roots: [cockpitCopy] });
-      const cid = projectIdFor(cockpitCopy);
-      const badSuite = await host2.call("godot_test", { project_id: cid, suites: ["acceptance"] });
-      assert.equal(badSuite.ok, false);
-      assert.equal(badSuite.error?.code, "INVALID_REQUEST");
-      const xrDenied = await host2.call("godot_test", { project_id: cid, suites: ["xr_probe"] });
-      assert.equal(xrDenied.ok, false);
-      assert.equal(xrDenied.error?.code, "UNSUPPORTED_CAPABILITY");
-    } finally {
-      await host2.close();
-      process.env.GODOT_MCP_ALLOWED_ROOTS = prevAllowed2;
-      if (prevAllowed2 === undefined) delete process.env.GODOT_MCP_ALLOWED_ROOTS;
-    }
   } finally {
     await host.close();
     await server.close();
@@ -1047,7 +946,7 @@ test("host state sections, capture preservation, project isolation, and list/tok
   }
 });
 
-test("cli parses new cockpit flags strictly, accepts bare booleans, and isolates artifacts", async () => {
+test("cli parses new intent and capture flags strictly, accepts bare booleans, and isolates artifacts", async () => {
   const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
   const distCli = path.join(packageRoot, "dist", "cli.js");
   const cliRoot = mkdtempReal("godot-mcp-cli-");
@@ -1251,7 +1150,7 @@ test("multi-target capture leaves no stranded artifacts when quota rejects the s
             tick: 1,
             renderer: "Dummy",
             images: [
-              { id: "cap_a", target: "cockpit", role: "cockpit", camera_or_target_id: "cockpit", width: 4, height: 4, byte_length: pngA.length, sha256: shaA },
+              { id: "cap_a", target: "primary", role: "primary", camera_or_target_id: "primary", width: 4, height: 4, byte_length: pngA.length, sha256: shaA },
               { id: "cap_b", target: "instrument_primary", role: "instrument_subviewport", camera_or_target_id: "instrument_primary", width: 4, height: 4, byte_length: pngB.length, sha256: shaB },
             ],
           });
@@ -1296,7 +1195,7 @@ test("multi-target capture leaves no stranded artifacts when quota rejects the s
       session_id: sessionId,
       lease: "lease-m3",
       expected_epoch: 1,
-      targets: ["cockpit", "instrument_primary"],
+      targets: ["primary", "instrument"],
     });
     assert.equal(cap.ok, false);
     assert.equal(cap.error?.code, "ARTIFACT_QUOTA");
@@ -1364,7 +1263,7 @@ test("godot_sequence validates bounds, executes with partial trace on failure, a
           tick = 0;
           reply(true, { epoch, tick, state: { epoch, tick, sections: { systems: { phase: "cold" }, motion: { velocity_mps: { x: 0, y: 0, z: 0 } } } }, produced_events: [] });
         } else if (req.method === "enqueue_intent") {
-          if (req.params.intent_id === "cockpit_command" && (req.params.values as { command?: string }).command === "exit") {
+          if (req.params.intent_id === "command" && (req.params.values as { command?: string }).command === "exit") {
             reply(false, null, { code: "INVALID_INTENT", message: "blocked", retryable: false });
           } else {
             reply(true, { ok: true, epoch, tick, paused: false });
@@ -1424,6 +1323,7 @@ test("godot_sequence validates bounds, executes with partial trace on failure, a
       sections: ["motion"],
       steps: [
         { kind: "advance", ticks: 20, sample_every: 10, label: "run_part" },
+        // Deprecated id on purpose: proves the alias still reaches the bridge as command.
         { kind: "intent", intent_id: "cockpit_command", values: { command: "exit" } },
       ],
     });
@@ -1464,7 +1364,7 @@ test("observe-only session stays lease-free, rejects mutations, records markers/
     action: "start",
     project_id: "p_1",
     validation_id: "v_1",
-    scene_id: "cockpit_test",
+    scene_id: "fixture_main",
     mode: "observe_vr",
     controlled: true,
   }).ok, false);
@@ -4504,4 +4404,30 @@ test("a failed engine spawn reports a coded error instead of an unhandled child 
   assert.equal((thrown as { code?: string }).code, "PROCESS_FAILED");
   // Let the async 'error' event fire; an unhandled one aborts the whole runner.
   await new Promise((resolve) => setTimeout(resolve, 250));
+});
+
+test("deprecated vocabulary is rewritten to current names", () => {
+  const capture = parseToolInput("godot_capture", {
+    session_id: "ses_1", expected_epoch: 1, targets: ["cockpit", "instrument_primary"],
+  });
+  assert.equal(capture.ok, true);
+  assert.deepEqual((capture as { value: { targets: string[] } }).value.targets, ["primary", "instrument"]);
+
+  const intent = parseToolInput("godot_intent", {
+    session_id: "ses_1", lease: "l", expected_epoch: 1, intent_id: "cockpit_command", values: { command: "pause" },
+  });
+  assert.equal(intent.ok, true);
+  assert.equal((intent as { value: { intent_id: string } }).value.intent_id, "command");
+
+  const sequence = parseToolInput("godot_sequence", {
+    action: "run", session_id: "ses_1", lease: "l", expected_epoch: 1,
+    steps: [{ kind: "intent", intent_id: "cockpit_command", values: { command: "pause" } }],
+  });
+  assert.equal(sequence.ok, true);
+  const steps = (sequence as { value: { steps: { intent_id: string }[] } }).value.steps;
+  assert.equal(steps[0]?.intent_id, "command");
+
+  // Current names pass through untouched and unknown ids are still rejected.
+  assert.equal(parseToolInput("godot_capture", { session_id: "ses_1", expected_epoch: 1, targets: ["primary"] }).ok, true);
+  assert.equal(parseToolInput("godot_capture", { session_id: "ses_1", expected_epoch: 1, targets: ["nonsense"] }).ok, false);
 });

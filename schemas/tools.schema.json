@@ -47,7 +47,7 @@
       }
     },
     "godot_test": {
-      "description": "Run registered headless GDScript test suites (such as logic_test, interaction_test, physics_test) for a project and return structured reports and log artifacts. Does not run acceptance or cockpit-smoke inside an active server host; xr_probe requires allow_xr_launch: true.",
+      "description": "Run registered headless GDScript test suites (such as logic_test, interaction_test, physics_test) for a project and return structured reports and log artifacts. Does not run the acceptance harness inside an active server host; xr_probe requires allow_xr_launch: true.",
       "input": {
         "type": "object",
         "additionalProperties": false,
@@ -146,13 +146,13 @@
               },
               "scene_id": {
                 "type": "string",
-                "description": "Registered scene id for that project. Godot MCP Fixture registers fixture_main at 320x180. Cockpit Test registers cockpit_test at 1280x720. Not a filesystem path.",
+                "description": "Registered scene id for that project. The sample project registers fixture_main at 320x180. Not a filesystem path.",
                 "minLength": 1,
                 "maxLength": 80
               },
               "mode": {
                 "type": "string",
-                "description": "headless runs without a window. rendered opens a window for capture. observe_vr attaches lease-free telemetry observation to the VR cockpit launch.",
+                "description": "headless runs without a window. rendered opens a window so capture works. observe_vr attaches lease-free telemetry observation to an XR launch.",
                 "enum": [
                   "headless",
                   "rendered",
@@ -719,7 +719,7 @@
           {
             "type": "object",
             "additionalProperties": false,
-            "description": "Master arm latch for the cockpit practice range. Arming requires AUX and MAIN power.",
+            "description": "Master arm latch. Arming requires auxiliary and main power.",
             "required": [
               "session_id",
               "lease",
@@ -749,7 +749,7 @@
               },
               "intent_id": {
                 "const": "master_arm",
-                "description": "Master arm latch for the cockpit practice range. Arming requires AUX and MAIN power."
+                "description": "Master arm latch. Arming requires auxiliary and main power."
               },
               "values": {
                 "type": "object",
@@ -1083,7 +1083,7 @@
           {
             "type": "object",
             "additionalProperties": false,
-            "description": "Commit one fixed-duration cockpit dodge along the supplied chassis-local direction. Requires nonzero movement through the burst and sufficient boost reserve.",
+            "description": "Commit one fixed-duration dodge along the supplied body-local direction. Requires nonzero movement through the burst and sufficient boost reserve.",
             "required": [
               "session_id",
               "lease",
@@ -1627,7 +1627,7 @@
           {
             "type": "object",
             "additionalProperties": false,
-            "description": "Headset-safe cockpit command. quick_start latches aux, main, mobility, and released restraint, then zeros movement. reset restores cold start. pause zeros velocity and toggles the sim pause. exit requests process exit. These use the sim's existing domain transitions.",
+            "description": "Scene-level command that is safe to send without precise input timing. quick_start latches auxiliary and main power, enables mobility, releases the restraint and zeros movement. reset restores the cold start state. pause zeros velocity and toggles the sim pause. exit requests process exit. Each command uses the sim's existing domain transitions.",
             "required": [
               "session_id",
               "lease",
@@ -1656,8 +1656,8 @@
                 "maximum": 1000000000
               },
               "intent_id": {
-                "const": "cockpit_command",
-                "description": "Safe cockpit command."
+                "const": "command",
+                "description": "Scene-level command."
               },
               "values": {
                 "type": "object",
@@ -1758,7 +1758,7 @@
           {
             "type": "object",
             "additionalProperties": false,
-            "description": "Select stick or head yaw. stick is the default. head is explicit opt-in and uses tracked head yaw relative to cockpit / OpenXR Local forward (yaw 0), armed after a fresh forward sample within 10 degrees while gripped and centered. Switching hard-stops commands and requires fresh grip and neutral samples. This does not advance the sim tick.",
+            "description": "Select stick or head yaw. stick is the default. head is explicit opt-in and uses tracked head yaw relative to the OpenXR Local forward axis (yaw 0), armed after a fresh forward sample within 10 degrees while gripped and centered. Switching hard-stops commands and requires fresh grip and neutral samples. This does not advance the sim tick.",
             "required": [
               "session_id",
               "lease",
@@ -1886,7 +1886,7 @@
       }
     },
     "godot_capture": {
-      "description": "Capture registered cockpit and instrument images. Headless mode returns UNSUPPORTED_CAPABILITY. Observe-only sessions omit lease. These are not headset-eye images.",
+      "description": "Capture the registered view targets. Headless mode returns UNSUPPORTED_CAPABILITY. Observe-only sessions omit lease. Targets are scene-defined views, not a headset image.",
       "input": {
         "type": "object",
         "additionalProperties": false,
@@ -1918,13 +1918,13 @@
           },
           "targets": {
             "type": "array",
-            "description": "cockpit is the window/spectator view. instrument_primary is the instrument SubViewport.",
+            "description": "primary is the main window/spectator view. instrument is the secondary instrument view.",
             "items": {
               "type": "string",
-              "description": "Capture target.",
+              "description": "Capture target. primary is the main view, instrument is the secondary instrument view.",
               "enum": [
-                "cockpit",
-                "instrument_primary"
+                "primary",
+                "instrument"
               ]
             },
             "minItems": 1,

@@ -1351,7 +1351,7 @@ export class Host {
             const intentId = spec.kind === "intent" ? String(spec.intent_id ?? "") : "";
             const isPreambleResetter = spec.kind === "intent" && (
               intentId === "turn_mode"
-              || (intentId === "cockpit_command" && String(spec.values?.command ?? "") === "pause")
+              || (COMMAND_INTENT_IDS.has(intentId) && String(spec.values?.command ?? "") === "pause")
             );
             if (isPreambleResetter && preambleSwitchesQueued) {
               flushPreambleBefore = true;
@@ -2038,7 +2038,7 @@ export class Host {
     this.assertEpoch(session, Number(args.expected_epoch));
     this.assertProcessAlive(session);
     if (session.mode === "headless") {
-      return fail("UNSUPPORTED_CAPABILITY", "Headless mode cannot capture cockpit or instrument images.", false, {
+      return fail("UNSUPPORTED_CAPABILITY", "Headless mode cannot capture images.", false, {
         headset_eye: false,
       }, this.partial(session));
     }
@@ -3714,6 +3714,14 @@ function boundText(text: string, limit: number): { text: string; truncated: bool
  * Engine logs echo the launch argv and, in bridge mode, lease/authorization
  * payloads. Anything that reaches a log tail or an artifact goes through here.
  */
+
+/**
+ * Intent ids recognised as the scene-level command, including the pre-0.1.1 name
+ * that older recordings still contain. Sequence steps arrive normalised, but
+ * recordings are stored data and are matched as written.
+ */
+const COMMAND_INTENT_IDS = new Set(["command", "cockpit_command"]);
+
 function scrub(text: string): string {
   return text
     .replace(/(--(?:mcp-token|lease|auth|token)=)\S+/gi, "$1[redacted]")
@@ -3773,7 +3781,7 @@ function isValidPreambleStep(step: { kind: string; intent_id?: string; values?: 
   if (step.kind !== "intent") return false;
   const id = String(step.intent_id ?? "");
   if (id === "turn_mode" || id === "set_tuning" || PREAMBLE_SWITCH_INTENTS.has(id)) return true;
-  if (id === "cockpit_command" && String(step.values?.command ?? "") === "pause") return true;
+  if (COMMAND_INTENT_IDS.has(id) && String(step.values?.command ?? "") === "pause") return true;
   return false;
 }
 
@@ -3786,7 +3794,7 @@ function inferLegacyPreambleCount(steps: { kind: string; intent_id?: string; val
   const consumePause = (curIdx: number): number => {
     if (curIdx >= maxSteps) return curIdx;
     const st = steps[curIdx]!;
-    if (st.kind === "intent" && st.intent_id === "cockpit_command" && String(st.values?.command ?? "") === "pause") {
+    if (st.kind === "intent" && COMMAND_INTENT_IDS.has(String(st.intent_id ?? "")) && String(st.values?.command ?? "") === "pause") {
       return curIdx + 1;
     }
     return curIdx;
@@ -3850,7 +3858,7 @@ const TRANSPORT_DISCONNECT_CODES = new Set([
 
 function isResetStep(step: { kind: string; intent_id?: string; values?: Record<string, unknown> }): boolean {
   if (step.kind === "reset") return true;
-  return step.kind === "intent" && step.intent_id === "cockpit_command" && step.values?.command === "reset";
+  return step.kind === "intent" && COMMAND_INTENT_IDS.has(String(step.intent_id ?? "")) && step.values?.command === "reset";
 }
 
 function finiteInRange(val: unknown, low: number, high: number): val is number {

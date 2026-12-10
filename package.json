@@ -11,7 +11,6 @@
     "smoke": "node dist/mcp-smoke.js",
     "test": "node --test dist/unit.test.js",
     "acceptance": "node dist/cli.js acceptance",
-    "cockpit-smoke": "node dist/cli.js cockpit-smoke",
     "xr-probe": "node dist/cli.js xr-probe",
     "clean": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\"",
     "prepack": "npm run build"
@@ -37,11 +36,11 @@
   ],
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Globalnet626/JustGodot-MCP.git"
+    "url": "git+https://github.com/Globalnet626/godot-mcp.git"
   },
-  "homepage": "https://github.com/Globalnet626/JustGodot-MCP#readme",
+  "homepage": "https://github.com/Globalnet626/godot-mcp#readme",
   "bugs": {
-    "url": "https://github.com/Globalnet626/JustGodot-MCP/issues"
+    "url": "https://github.com/Globalnet626/godot-mcp/issues"
   },
   "bin": {
     "godot-mcp": "dist/mcp-stdio.js"

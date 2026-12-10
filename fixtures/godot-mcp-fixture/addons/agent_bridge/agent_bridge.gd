@@ -379,7 +379,7 @@ func _identity() -> Dictionary:
 		"authenticated": true,
 		"paused": bool(_sim.paused) if ready else false,
 		"capabilities": {
-			"capture": "unsupported" if _headless else "cockpit_and_instrument_subviewport",
+			"capture": "unsupported" if _headless else "registered_targets",
 			"headset_eye": false,
 			"observe_only": _observe_only,
 			"markers": ready and _sim.has_method("record_marker"),

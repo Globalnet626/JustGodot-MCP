@@ -4,6 +4,9 @@ dist/
 *.tgz
 *.tsbuildinfo
 
+# Local project overlay: asset paths and scene sizes belong to the checkout
+registry.local.json
+
 # Runtime evidence: artifact stores, recordings, run state, private tokens
 artifacts/
 runs/

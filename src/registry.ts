@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { packageRootFromHere } from "./config.js";
 
 /**
  * Scene ids, launch resolutions, and resource-check lists are explicit host
@@ -40,7 +41,6 @@ export interface RegisteredProject {
 }
 
 export const FIXTURE_PROJECT_NAME = "Godot MCP Fixture";
-export const COCKPIT_PROJECT_NAME = "Cockpit Test";
 
 const FIXTURE_RESOURCES = [
   "res://scenes/fixture.tscn",
@@ -49,51 +49,7 @@ const FIXTURE_RESOURCES = [
   "res://addons/agent_bridge/agent_bridge.gd",
 ];
 
-const COCKPIT_RESOURCES = [
-  "res://scenes/cockpit_test.tscn",
-  "res://scripts/cockpit_main.gd",
-  "res://scripts/practice_range.gd",
-  "res://scripts/cockpit_sim.gd",
-  "res://scripts/cockpit_graybox.gd",
-  "res://scripts/logic_test.gd",
-  "res://scripts/skate_motion.gd",
-  "res://scripts/chassis_motor.gd",
-  "res://scripts/motion_test.gd",
-  "res://scripts/physics_test.gd",
-  "res://scripts/cockpit_interaction.gd",
-  "res://scripts/cockpit_audio.gd",
-  "res://scripts/sim_facade.gd",
-  "res://scripts/input_recorder.gd",
-  "res://scripts/interaction_test.gd",
-  "res://scripts/build_action_map.gd",
-  "res://scripts/renderer_probe.gd",
-  "res://openxr/cockpit_action_map.tres",
-  "res://addons/agent_bridge/agent_bridge.gd",
-  "res://assets/models/combloc_cockpit_shell.glb",
-  "res://assets/models/combloc_hosas_stick.glb",
-  "res://assets/models/combloc_mech_upper.glb",
-  "res://assets/models/combloc_mech_fore.glb",
-  "res://assets/models/combloc_mech_hand.glb",
-  "res://assets/models/combloc_mech_shoulder.glb",
-  "res://assets/models/combloc_mech_elbow.glb",
-  "res://assets/models/combloc_range_apc.glb",
-  "res://assets/models/combloc_range_apc_husk.glb",
-  "res://assets/models/vtas_helmet_sight.glb",
-  "res://assets/audio/practice/cannon_fire.wav",
-  "res://assets/audio/practice/target_punch.wav",
-  "res://assets/audio/practice/surface_impact.wav",
-  "res://assets/audio/practice/target_explosion.wav",
-  "res://assets/textures/practice/explosion_burst.png",
-  "res://assets/textures/practice/smoke_puff.png",
-  "res://assets/audio/hydraulics/hyd_accel_load.wav",
-  "res://assets/audio/hydraulics/hyd_brake_load.wav",
-  "res://assets/audio/hydraulics/hyd_land_light.wav",
-  "res://assets/audio/hydraulics/hyd_land_heavy.wav",
-  "res://assets/audio/hydraulics/hyd_land_bottom_out.wav",
-  "res://assets/audio/hydraulics/hyd_recover.wav",
-];
-
-export const REGISTERED_PROJECTS: RegisteredProject[] = [
+const SAMPLE_PROJECTS: RegisteredProject[] = [
   {
     projectName: FIXTURE_PROJECT_NAME,
     resources: FIXTURE_RESOURCES,
@@ -108,74 +64,86 @@ export const REGISTERED_PROJECTS: RegisteredProject[] = [
       },
     ],
     scenarios: ["cold_start_v1", "event_flood_v1"],
-    captureTargets: ["cockpit", "instrument_primary"],
+    captureTargets: ["primary", "instrument"],
     intentIds: ["aux_power", "main_power", "mobility", "restraint", "move"],
     testSuites: [],
     supportsObserveVr: false,
   },
-  {
-    projectName: COCKPIT_PROJECT_NAME,
-    resources: COCKPIT_RESOURCES,
-    scenes: [
-      {
-        sceneId: "cockpit_test",
-        resPath: "res://scenes/cockpit_test.tscn",
-        width: 1280,
-        height: 720,
-        instrumentWidth: 512,
-        instrumentHeight: 256,
-      },
-    ],
-    scenarios: ["cold_start_v1", "event_flood_v1", "physics_course_v1", "pad_drill_v1"],
-    captureTargets: ["cockpit", "instrument_primary"],
-    intentIds: [
-      "aux_power",
-      "main_power",
-      "master_arm",
-      "mobility",
-      "restraint",
-      "move",
-      "yaw",
-      "boost",
-      "boost_dodge",
-      "hand_grip",
-      "thumbstick",
-      "tracking",
-      "xr_focus",
-      "recenter",
-      "arm_input_mode",
-      "stick_tilt",
-      "cockpit_command",
-      "set_tuning",
-      "turn_mode",
-      "head_sample",
-    ],
-    testSuites: [
-      {
-        suiteId: "logic_test",
-        scriptResPath: "res://scripts/logic_test.gd",
-        passMarker: "COCKPIT_LOGIC_PASS",
-        jsonPrefix: "COCKPIT_LOGIC_JSON ",
-        description: "Headless cockpit state machine, boost, yaw, sway, and tuning logic suite.",
-      },
-      {
-        suiteId: "interaction_test",
-        scriptResPath: "res://scripts/interaction_test.gd",
-        passMarker: "INTERACTION_TEST_PASS",
-        jsonPrefix: "INTERACTION_TEST_JSON ",
-        description: "Headless VR interaction, grip, neutral gate, focus, recenter, and panel switch suite.",
-      },
-      {
-        suiteId: "physics_test",
-        scriptResPath: "res://scripts/physics_test.gd",
-        passMarker: "PHYSICS_TEST_PASS",
-        jsonPrefix: "PHYSICS_TEST_JSON ",
-        description: "Headless CharacterBody3D slope, corner, wall-slide, and anti-tunneling sweep suite.",
-      },
-    ],
-    supportsObserveVr: true,
-  },
 ];
+
+/**
+ * Register a project without editing this file.
+ *
+ * Put a JSON array of RegisteredProject objects in `registry.local.json` next to
+ * package.json, or point `GODOT_MCP_REGISTRY_FILE` at one. The overlay is a local
+ * file on purpose: project registrations carry asset paths and scene sizes that
+ * belong to the project, and a shipped default would be wrong for everyone else.
+ */
+export function loadProjectOverlay(file?: string): RegisteredProject[] {
+  const target = file ?? process.env.GODOT_MCP_REGISTRY_FILE ?? path.join(packageRootFromHere(), "registry.local.json");
+  if (!fs.existsSync(target)) return [];
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(fs.readFileSync(target, "utf8"));
+  } catch (err) {
+    throw new Error(`Registry overlay ${target} is not valid JSON: ${err instanceof Error ? err.message : String(err)}`);
+  }
+  const list = Array.isArray(parsed) ? parsed : [];
+  return list.map((entry, index) => validateProjectEntry(entry, `${target}[${index}]`));
+}
+
+function validateProjectEntry(entry: unknown, where: string): RegisteredProject {
+  const fail = (what: string): never => {
+    throw new Error(`Registry overlay ${where} ${what}`);
+  };
+  if (!entry || typeof entry !== "object" || Array.isArray(entry)) return fail("must be an object.");
+  const record = entry as Record<string, unknown>;
+  if (typeof record.projectName !== "string" || record.projectName.length === 0) fail("needs a projectName.");
+  const scenesRaw = record.scenes;
+  if (!Array.isArray(scenesRaw) || scenesRaw.length === 0) fail("needs at least one scene.");
+  const scenes = (scenesRaw as unknown[]).map((scene, index) => {
+    if (!scene || typeof scene !== "object") return fail(`scenes[${index}] must be an object.`);
+    const s = scene as Record<string, unknown>;
+    if (typeof s.sceneId !== "string" || typeof s.resPath !== "string") fail(`scenes[${index}] needs sceneId and resPath.`);
+    if (typeof s.width !== "number" || typeof s.height !== "number") fail(`scenes[${index}] needs numeric width and height.`);
+    return {
+      sceneId: String(s.sceneId),
+      resPath: String(s.resPath),
+      width: Number(s.width),
+      height: Number(s.height),
+      instrumentWidth: Number(s.instrumentWidth ?? 0),
+      instrumentHeight: Number(s.instrumentHeight ?? 0),
+    };
+  });
+  const strings = (value: unknown): string[] => (Array.isArray(value) ? value.map(String) : []);
+  const suites = Array.isArray(record.testSuites)
+    ? record.testSuites.map((suite, index) => {
+      const t = (suite ?? {}) as Record<string, unknown>;
+      if (typeof t.suiteId !== "string" || typeof t.scriptResPath !== "string" || typeof t.passMarker !== "string") {
+        fail(`testSuites[${index}] needs suiteId, scriptResPath and passMarker.`);
+      }
+      return {
+        suiteId: String(t.suiteId),
+        scriptResPath: String(t.scriptResPath),
+        passMarker: String(t.passMarker),
+        ...(typeof t.jsonPrefix === "string" ? { jsonPrefix: t.jsonPrefix } : {}),
+        description: String(t.description ?? ""),
+      };
+    })
+    : [];
+  return {
+    projectName: String(record.projectName),
+    resources: strings(record.resources),
+    scenes,
+    scenarios: strings(record.scenarios),
+    captureTargets: strings(record.captureTargets),
+    intentIds: strings(record.intentIds),
+    testSuites: suites,
+    supportsObserveVr: record.supportsObserveVr === true,
+  };
+}
+
+export const REGISTERED_PROJECTS: RegisteredProject[] = [...SAMPLE_PROJECTS, ...loadProjectOverlay()];
 
 export function registeredTestSuites(projectPath: string): RegisteredTestSuite[] {
   return registrationForPath(projectPath)?.testSuites ?? [];

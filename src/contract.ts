@@ -188,7 +188,7 @@ export const TOOLS: ToolContract[] = [
   },
   {
     name: "godot_test",
-    description: "Run registered headless GDScript test suites (such as logic_test, interaction_test, physics_test) for a project and return structured reports and log artifacts. Does not run acceptance or cockpit-smoke inside an active server host; xr_probe requires allow_xr_launch: true.",
+    description: "Run registered headless GDScript test suites (such as logic_test, interaction_test, physics_test) for a project and return structured reports and log artifacts. Does not run the acceptance harness inside an active server host; xr_probe requires allow_xr_launch: true.",
     variants: [
       {
         description: "Run registered project test suites.",
@@ -241,10 +241,10 @@ export const TOOLS: ToolContract[] = [
           action: literal("start", "Start a session."),
           project_id: safeId("Project to launch."),
           validation_id: safeId("Passing validation whose digest still matches the project."),
-          scene_id: id("Registered scene id for that project. Godot MCP Fixture registers fixture_main at 320x180. Cockpit Test registers cockpit_test at 1280x720. Not a filesystem path."),
+          scene_id: id("Registered scene id for that project. The sample project registers fixture_main at 320x180. Not a filesystem path."),
           mode: {
             kind: "enum",
-            description: "headless runs without a window. rendered opens a window for capture. observe_vr attaches lease-free telemetry observation to the VR cockpit launch.",
+            description: "headless runs without a window. rendered opens a window so capture works. observe_vr attaches lease-free telemetry observation to an XR launch.",
             values: ["headless", "rendered", "observe_vr"],
           },
           controlled: { kind: "boolean", description: "When true, simulation advances only through godot_scenario. Must be false when observe_only is true or mode is observe_vr." },
@@ -403,7 +403,7 @@ export const TOOLS: ToolContract[] = [
     variants: [
       switchIntent("aux_power", "enabled", "Auxiliary power latch. enabled true is on."),
       switchIntent("main_power", "enabled", "Main power latch. enabled true is on."),
-      switchIntent("master_arm", "enabled", "Master arm latch for the cockpit practice range. Arming requires AUX and MAIN power."),
+      switchIntent("master_arm", "enabled", "Master arm latch. Arming requires auxiliary and main power."),
       switchIntent("mobility", "enabled", "Mobility latch. enabled true is enabled."),
       switchIntent("restraint", "engaged", "Restraint latch. engaged true is engaged."),
       {
@@ -475,7 +475,7 @@ export const TOOLS: ToolContract[] = [
         },
       },
       {
-        description: "Commit one fixed-duration cockpit dodge along the supplied chassis-local direction. Requires nonzero movement through the burst and sufficient boost reserve.",
+        description: "Commit one fixed-duration dodge along the supplied body-local direction. Requires nonzero movement through the burst and sufficient boost reserve.",
         properties: {
           ...intentBase,
           intent_id: literal("boost_dodge", "Dodge intent."),
@@ -492,7 +492,7 @@ export const TOOLS: ToolContract[] = [
       recenterIntent(),
       armModeIntent(),
       stickTiltIntent(),
-      cockpitCommandIntent(),
+      commandIntent(),
       tuningIntent(),
       turnModeIntent(),
       headSampleIntent(),
@@ -500,7 +500,7 @@ export const TOOLS: ToolContract[] = [
   },
   {
     name: "godot_capture",
-    description: "Capture registered cockpit and instrument images. Headless mode returns UNSUPPORTED_CAPABILITY. Observe-only sessions omit lease. These are not headset-eye images.",
+    description: "Capture the registered view targets. Headless mode returns UNSUPPORTED_CAPABILITY. Observe-only sessions omit lease. Targets are scene-defined views, not a headset image.",
     variants: [
       {
         description: "Capture one or both registered targets at the current tick.",
@@ -510,8 +510,8 @@ export const TOOLS: ToolContract[] = [
           expected_epoch: integer("Epoch the caller believes is current. Commands from before reset are rejected.", 0, 1_000_000_000),
           targets: {
             kind: "array",
-            description: "cockpit is the window/spectator view. instrument_primary is the instrument SubViewport.",
-            items: { kind: "enum", description: "Capture target.", values: ["cockpit", "instrument_primary"] },
+            description: "primary is the main window/spectator view. instrument is the secondary instrument view.",
+            items: { kind: "enum", description: "Capture target. primary is the main view, instrument is the secondary instrument view.", values: ["primary", "instrument"] },
             minItems: 1,
             maxItems: 2,
             unique: true,
@@ -728,12 +728,12 @@ function stickTiltIntent(): Variant {
   };
 }
 
-function cockpitCommandIntent(): Variant {
+function commandIntent(): Variant {
   return {
-    description: "Headset-safe cockpit command. quick_start latches aux, main, mobility, and released restraint, then zeros movement. reset restores cold start. pause zeros velocity and toggles the sim pause. exit requests process exit. These use the sim's existing domain transitions.",
+    description: "Scene-level command that is safe to send without precise input timing. quick_start latches auxiliary and main power, enables mobility, releases the restraint and zeros movement. reset restores the cold start state. pause zeros velocity and toggles the sim pause. exit requests process exit. Each command uses the sim's existing domain transitions.",
     properties: {
       ...intentBase,
-      intent_id: literal("cockpit_command", "Safe cockpit command."),
+      intent_id: literal("command", "Scene-level command."),
       values: valuesObject(
         {
           command: { kind: "enum", description: "quick_start, reset, pause, or exit.", values: ["quick_start", "reset", "pause", "exit"] },
@@ -782,7 +782,7 @@ function tuningIntent(): Variant {
 
 function turnModeIntent(): Variant {
   return {
-    description: "Select stick or head yaw. stick is the default. head is explicit opt-in and uses tracked head yaw relative to cockpit / OpenXR Local forward (yaw 0), armed after a fresh forward sample within 10 degrees while gripped and centered. Switching hard-stops commands and requires fresh grip and neutral samples. This does not advance the sim tick.",
+    description: "Select stick or head yaw. stick is the default. head is explicit opt-in and uses tracked head yaw relative to the OpenXR Local forward axis (yaw 0), armed after a fresh forward sample within 10 degrees while gripped and centered. Switching hard-stops commands and requires fresh grip and neutral samples. This does not advance the sim tick.",
     properties: {
       ...intentBase,
       intent_id: literal("turn_mode", "Turn mode."),
@@ -1098,8 +1098,39 @@ function fieldZod(field: Field): ZodTypeAny {
   }
 }
 
+/**
+ * Vocabulary renamed in 0.1.1. Older callers and private adapters still send the
+ * previous names, so they are rewritten here instead of being rejected. Keeping
+ * this list is cheap; deleting it is a breaking change.
+ */
+const DEPRECATED_CAPTURE_TARGETS: Record<string, string> = { cockpit: "primary", instrument_primary: "instrument" };
+const DEPRECATED_INTENT_IDS: Record<string, string> = { cockpit_command: "command" };
+
+function normalizeStepIntent(step: unknown): unknown {
+  if (!step || typeof step !== "object" || Array.isArray(step)) return step;
+  const record = { ...(step as Record<string, unknown>) };
+  if (typeof record.intent_id === "string" && DEPRECATED_INTENT_IDS[record.intent_id]) {
+    record.intent_id = DEPRECATED_INTENT_IDS[record.intent_id];
+  }
+  return record;
+}
+
+/** Rewrite deprecated capture targets, intent ids and sequence step intents. */
+export function normalizeDeprecatedVocabulary(value: unknown): unknown {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return value;
+  const data = { ...(value as Record<string, unknown>) };
+  if (Array.isArray(data.targets)) {
+    data.targets = data.targets.map((target) => (typeof target === "string" ? DEPRECATED_CAPTURE_TARGETS[target] ?? target : target));
+  }
+  if (typeof data.intent_id === "string" && DEPRECATED_INTENT_IDS[data.intent_id]) {
+    data.intent_id = DEPRECATED_INTENT_IDS[data.intent_id];
+  }
+  if (Array.isArray(data.steps)) data.steps = data.steps.map(normalizeStepIntent);
+  return data;
+}
+
 export function parseToolInput(name: string, value: unknown): { ok: true; value: unknown } | { ok: false; message: string } {
-  const parsed = toolZod(name).safeParse(value);
+  const parsed = toolZod(name).safeParse(normalizeDeprecatedVocabulary(value));
   if (!parsed.success) {
     return { ok: false, message: parsed.error.issues.map((issue) => `${issue.path.join(".") || "<root>"}: ${issue.message}`).join("; ") };
   }

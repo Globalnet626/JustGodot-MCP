@@ -170,9 +170,30 @@ Return `{ok: true, ...}`, or `{ok: false, error: {code, message, retryable}}`. T
 }
 ```
 
-Adding a project means editing this file and running `npm run build`. The registry lists are reported to the agent as `capabilities` on the session, and the facade decides what a scenario id means.
+Adding a project means either editing this file or dropping a local overlay beside it, then running `npm run build`. The registry lists are reported to the agent as `capabilities` on the session, and the facade decides what a scenario id means.
+
+The overlay keeps project-specific data out of the repository you clone:
+
+```powershell
+# registry.local.json next to package.json, or point GODOT_MCP_REGISTRY_FILE at any path
+[ { "projectName": "My Game", "resources": ["res://scenes/arena.tscn"], "scenes": [ { "sceneId": "arena_test", "resPath": "res://scenes/arena_test.tscn", "width": 1280, "height": 720, "instrumentWidth": 512, "instrumentHeight": 256 } ], "scenarios": ["cold_start_v1"], "captureTargets": ["primary"], "intentIds": ["move"], "testSuites": [], "supportsObserveVr": false } ]
+```
+
+The file is a JSON array of the same objects, validated on load, and `registry.local.json` is gitignored so a project's asset paths and scene sizes stay local. A malformed overlay fails at startup with the file and index named.
 
 Two vocabularies are not registry data. Intent ids and capture targets are enumerated in `src/contract.ts` and therefore in the published schema, so every caller sees the same fixed sets. Adding an intent or a capture target means editing that file, regenerating `schemas/tools.schema.json` with `node dist/emit-schemas.js`, and teaching the facade the new name.
+
+### Renamed vocabulary in 0.1.1
+
+Two capture targets and one intent were renamed. The old names are still accepted and rewritten to the current ones before validation, so a call built against an earlier schema keeps working:
+
+| Deprecated | Current |
+| --- | --- |
+| capture target `cockpit` | `primary` |
+| capture target `instrument_primary` | `instrument` |
+| intent `cockpit_command` | `command` |
+
+The rewrite also applies to `intent_id` inside `godot_sequence` steps. The published schema lists only the current names. Expect the aliases to be dropped in a later release, after the deprecation has been out for a while.
 
 `resources` is reported during validation; it is not compared automatically against `check_resources.gd`, so keep the two in step yourself.
 

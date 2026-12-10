@@ -6,8 +6,8 @@ import { compareVector } from "./oracle.js";
 import { Host } from "./host.js";
 import { exitCodeFor, fail, succeed, type ToolResult } from "./result.js";
 import { runAcceptance } from "./acceptance.js";
-import { runCockpitSmoke } from "./cockpit-smoke.js";
 import { runXrProbe } from "./xr-probe.js";
+import { registeredSceneIds } from "./registry.js";
 
 const argv = process.argv.slice(2);
 const parsed = parseArgs(argv);
@@ -34,7 +34,6 @@ async function dispatch(args: Parsed): Promise<ToolResult> {
   const command = args.positionals[0] ?? "";
   if (command === "check-displacement") return checkDisplacement(args.flags);
   if (command === "acceptance") return runAcceptance();
-  if (command === "cockpit-smoke") return runCockpitSmoke();
   if (command === "xr-probe") return runXrProbe();
   const host = new Host(loadConfig({ detachProcesses: true, killOnClose: false }));
   try {
@@ -221,12 +220,32 @@ async function runReplay(host: Host, args: Parsed): Promise<ToolResult> {
     }
     recordingId = stem;
   }
-  const gameRoot = path.join(host.config.workspaceRoot, "game");
-  const projRes = await host.call("godot_projects", { roots: [gameRoot] });
+  // Replay works against any registered project. An explicit id wins; otherwise a
+  // workspace holding exactly one project is used, so a single-project checkout
+  // needs no flags at all.
+  const explicitProject = args.flags["project-id"] === undefined ? null : String(args.flags["project-id"]);
+  const explicitScene = args.flags["scene-id"] === undefined ? null : String(args.flags["scene-id"]);
+  const roots = args.flags["project-root"] === undefined ? [host.config.workspaceRoot] : [String(args.flags["project-root"])];
+  const projRes = await host.call("godot_projects", { roots });
   if (!projRes.ok) return projRes;
   const projects = (projRes.data as { projects: { project_id: string; path: string }[] }).projects;
-  const project = projects.find((item) => path.resolve(item.path) === path.resolve(gameRoot)) ?? projects[0];
-  if (!project) return fail("NOT_FOUND", "Cockpit project under game/ was not found.", false);
+  const project = explicitProject
+    ? projects.find((item) => item.project_id === explicitProject)
+    : projects.length === 1 ? projects[0] : undefined;
+  if (!project) {
+    return fail(
+      "INVALID_REQUEST",
+      explicitProject
+        ? `Project ${explicitProject} was not found under the searched roots.`
+        : "replay needs --project-id when the workspace does not hold exactly one project.",
+      false,
+      { candidates: projects.map((item) => ({ project_id: item.project_id, path: item.path })) },
+    );
+  }
+  const sceneId = explicitScene ?? registeredSceneIds(project.path)[0];
+  if (!sceneId) {
+    return fail("INVALID_REQUEST", "replay needs --scene-id: this project registers no scenes.", false, { project_id: project.project_id });
+  }
   const valRes = await host.call("godot_validate", { project_id: project.project_id });
   if (!valRes.ok) return valRes;
   const validationId = String((valRes.data as { validation_id: string }).validation_id);
@@ -234,7 +253,7 @@ async function runReplay(host: Host, args: Parsed): Promise<ToolResult> {
     action: "start",
     project_id: project.project_id,
     validation_id: validationId,
-    scene_id: "cockpit_test",
+    scene_id: sceneId,
     mode,
     controlled: true,
   });
@@ -547,7 +566,6 @@ function unknownFlags(command: string | undefined, sub: string | undefined, flag
     artifact: ["artifact-id", "offset", "length", "compare-artifact-id", "channel-threshold", "as-image"],
     "check-displacement": ["expected", "actual", "tolerance"],
     acceptance: [],
-    "cockpit-smoke": [],
     "xr-probe": [],
   };
   const key = command === "session" || command === "scenario" || command === "sequence" ? `${command}:${sub ?? ""}` : (command ?? "");
