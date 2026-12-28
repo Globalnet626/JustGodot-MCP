@@ -133,7 +133,7 @@ export async function runMcpSmoke(): Promise<SmokeReport> {
     return {
       protocol_version: protocol,
       supported_protocol_versions: SUPPORTED_PROTOCOL_VERSIONS,
-      sdk: "@modelcontextprotocol/sdk@1.32.2",
+      sdk: "@modelcontextprotocol/sdk@1.32.3",
       server: parsed.result?.serverInfo?.name ?? "godot-mcp",
       tools: names,
       project_count: body.data?.projects?.length ?? null,

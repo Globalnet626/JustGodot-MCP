@@ -1,4 +1,7 @@
-# Godot MCP v0.1.2
+# Godot MCP v0.1.3
+
+v0.1.3 updates dependencies: `@modelcontextprotocol/sdk` 1.32.3, and `hono` 4.13.28 for
+the low-severity advisory GHSA-fchq-xxfc-3c5m. There are no behaviour or schema changes.
 
 v0.1.2 is a bug fix for v0.1.1. The `replay` CLI rejected its own `--project-id`,
 `--scene-id` and `--project-root` flags as unknown arguments, so replay failed in
@@ -103,9 +106,9 @@ There is no cross-platform support and no headset validation.
 
 ## Verification for this tag
 
-- `tsc` clean, 43/43 unit tests, including the new replay flag check (`node --test dist/unit.test.js`: 43 pass, 0 fail,
+- `tsc` clean, 43/43 unit tests (`node --test dist/unit.test.js`: 43 pass, 0 fail,
   0 skipped).
-- A clean build and pack of `godot-mcp-0.1.2.tgz`, with the tarball contents checked
+- A clean build and pack of `godot-mcp-0.1.3.tgz`, with the tarball contents checked
   for private project words and local paths.
 
 Licensed MIT. Third-party licenses are listed in `THIRD_PARTY_NOTICES.md`.

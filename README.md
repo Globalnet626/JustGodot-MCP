@@ -46,7 +46,7 @@ The host owns the process, the lease and the artifacts. Your project owns the si
 | Platform | Windows only. Process identity uses PowerShell CIM, cleanup uses `tasklist`/`taskkill`, and OpenXR discovery reads the registry. `loadConfig` throws a named error on other platforms. |
 | Node.js | `>=22.13.0`. The unit suite passes on 24.22.3 LTS and on 25.9.0. |
 | Godot | 4.7.2 stable, Windows executable. Resolved from `GODOT_MCP_ENGINE`, then the workspace layout, then `PATH`. |
-| MCP SDK | `@modelcontextprotocol/sdk@1.32.2`, stdio, protocol `2025-11-25` with older revisions accepted |
+| MCP SDK | `@modelcontextprotocol/sdk@1.32.3`, stdio, protocol `2025-11-25` with older revisions accepted |
 
 ## Install
 

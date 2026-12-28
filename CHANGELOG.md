@@ -4,6 +4,16 @@ All notable changes to this project are documented here.
 
 The format follows Keep a Changelog, and this project uses semantic versioning.
 
+## 0.1.3 (2026-12-27)
+
+### Changed
+
+- `@modelcontextprotocol/sdk` updated from 1.32.2 to 1.32.3.
+
+### Security
+
+- Transitive dependency `hono` updated from 4.13.20 to 4.13.28 (GHSA-fchq-xxfc-3c5m, low severity). The advisory covers the AWS Lambda adapters, which this stdio host never loads.
+
 ## 0.1.2 (2026-12-09)
 
 ### Fixed
